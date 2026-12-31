@@ -398,7 +398,7 @@ test("text import keeps names containing 'from' and wrapped Prone text in the sa
     "Traits",
     "Touch from Beyond. The target gains an unusual benefit.",
     "Prone. The target falls to the ground."
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(creature.traits.length, 1);
   assert.equal(creature.traits[0].name, "Touch from Beyond");
   assert.match(creature.traits[0].text, /Prone\. The target falls to the ground\./);
@@ -412,7 +412,7 @@ test("text import separates damage and condition immunities", () => {
     "Hit Points 10",
     "Speed 30 ft.",
     "Immunities Poison; Poisoned"
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(creature.immune, "Poison");
   assert.equal(creature.cimmune, "Poisoned");
 });
