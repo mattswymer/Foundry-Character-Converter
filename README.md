@@ -8,7 +8,7 @@ A browser-based tool for importing, editing, converting, and exporting D&D 5e NP
 - Edit creature names, size, type, alignment, armor class, hit points, speed, ability scores, saves, skills, resistances, immunities, senses, languages, challenge rating, and feature text.
 - Add fields that are absent from the imported statblock, including resistances and immunities.
 - Add and remove Traits, Features, Actions, Bonus Actions, Reactions, Legendary Actions, Lair Actions, and Regional Effects.
-- Switch between 2014- and 2024-style statblock presentation.
+- Switch between 2014- and 2024-style statblock presentation, and choose a one- or two-column editor layout. Two-column flow keeps individual traits and actions together rather than splitting an entry across columns.
 - Export or copy Foundry JSON, 5eTools JSON, plain text, Markdown, and Homebrewery-style Markdown.
 - Print a statblock or use the browser's print dialog to save it as a PDF.
 - Keep creatures in a browser-based Library, with undo for editing actions.
