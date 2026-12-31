@@ -18,7 +18,7 @@ hr{border:0;height:4px;margin:8px 0;background:var(--red);clip-path:polygon(0 0,
 .red{color:var(--red)}p{margin:0 0 7px}table{width:100%;text-align:center;color:var(--red);border-collapse:collapse}
 [contenteditable]:hover{background:#0001}[contenteditable]:empty::after{content:'—';opacity:.4}
 .entry [data-p$=text]{white-space:pre-line}.entry [data-p$=name]{font-weight:700;font-style:italic}
-.add{font:12px system-ui;border-style:dashed;background:none;color:var(--red);margin:4px 4px 0 0}.remove{font:11px system-ui;padding:1px 5px;margin-left:6px;border-color:#b66;color:#9b2518;background:transparent}.field-tools{margin-top:8px}.field-tools .add{color:#374b61}.entry{position:relative}
+.add{font:12px system-ui;border-style:dashed;background:none;color:var(--red);margin:4px 4px 0 0}.entry{position:relative}
 #sheet.v24{--red:#5b160c;background:#f2ead9;border:1px solid #b9a98a;border-radius:8px}.v24 h2{font-size:19px}.v24 th{font-size:12px;font-weight:400}.v24 td{border-bottom:1px solid #b9a98a}
 @media print{:root{--bg:#fff}nav,#msg,#paste,.add{display:none!important}main{margin:0;max-width:none;padding:0}#sheet{box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.entry{break-inside:avoid}}
 
@@ -29,19 +29,21 @@ nav{position:sticky;top:0;z-index:2}button:disabled{opacity:.4}
 .remove{border:0;background:none;color:var(--red);padding:0 6px}@media(hover:hover){.remove{opacity:0}.entry:hover .remove,.remove:focus-visible{opacity:1}}
 [hidden]{display:none!important}
 @media print{.remove,[popover],#start{display:none!important}}
+html.drag::after{content:'Drop to import';position:fixed;inset:8px;z-index:9;display:grid;place-items:center;border:4px dashed #3b82c4;border-radius:12px;background:#3b82c433;font-size:24px;font-weight:700;pointer-events:none}
+#lib{max-height:70vh;overflow:auto;min-width:240px}
 </style></head><body>
 <nav>
 <label class="btn">Import<input class="sr" id="file" type="file" accept=".json,.txt,.md,.pdf"></label>
 <button id="undo" disabled>Undo</button>
 <select id="ed" aria-label="Statblock style"><option value="14">2014</option><option value="24">2024</option></select>
-<button popovertarget="add">Add</button><button popovertarget="out">Export</button>
+<button popovertarget="lib">Library</button><button popovertarget="add">Add</button><button popovertarget="out">Export</button>
 </nav>
-<div id="out" popover></div><div id="add" popover></div>
+<div id="out" popover></div><div id="add" popover></div><div id="lib" popover></div>
 <main>
 <ul id="msg" aria-live="polite"></ul>
 <section id="start"><h2>Drop a statblock here, or paste one</h2><p>Foundry, 5eTools, Homebrewery, Markdown, plain text or PDF</p>
 <textarea id="raw" aria-label="Paste a statblock" placeholder="Paste here"></textarea><br>
-<label class="btn">Choose a file<input class="sr" id="file2" type="file" accept=".json,.txt,.md,.pdf"></label> <button id="blank">Start blank</button></section>
+<label class="btn">Choose a file<input class="sr" id="file2" type="file" accept=".json,.txt,.md,.pdf"></label> <button id="go">Import text</button> <button id="blank">Start blank</button> <button id="sample">Try a sample</button></section>
 <article id="sheet"></article>
 </main>
 <script type="module">
@@ -49,7 +51,13 @@ import * as C from './core.js';
 const $=id=>document.getElementById(id), KEY='creature-v1';
 let c=C.blank(), opt={ed:'14',wide:false};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s){c=s.c;opt=s.opt}}catch{}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({c,opt}))}catch{}};
+const LIB='creature-lib';
+const readLib=()=>{try{return JSON.parse(localStorage.getItem(LIB))||{}}catch{return {}}};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const store=list=>{try{const l=readLib();for(const x of list)l[x.id??=newId()]=x;localStorage.setItem(LIB,JSON.stringify(l))}catch{c.warnings=['Browser storage is full or blocked. Download your work to keep it.']}};
+const save=()=>{store([c]);try{localStorage.setItem(KEY,JSON.stringify({c,opt}))}catch{}};
+const SIZE=['Tiny','Small','Medium','Large','Huge','Gargantuan'];
+const size=(v,fallback='Medium')=>{const t=String(v??'').trim().toLowerCase();return t&&SIZE.find(s=>s.toLowerCase().startsWith(t))||fallback};
 const esc=s=>String(s??'').replace(/[&<>"]/g,m=>`&#${m.charCodeAt(0)};`);
 const E=(p,v)=>`<span contenteditable="plaintext-only" data-p="${p}">${esc(v)}</span>`;
 const has=v=>String(v??'').trim()!=='';
@@ -119,6 +127,7 @@ $('sheet').addEventListener('input',e=>{
 $('sheet').addEventListener('focusout',e=>{
   const p=e.target.dataset.p;if(!p||!before||e.target.textContent===before.text)return;
   history.push({c:before.c,started:true});$('undo').disabled=false;
+  if(p==='size'){c.size=size(c.size,before.c.size);e.target.textContent=c.size;save()}
   const [k,i,f]=p.split('.');
   if(f&&c[k][i]&&!has(c[k][i].name)&&!has(c[k][i].text)){c[k].splice(i,1);render()}
   else if(FIELDS[p]&&!has(e.target.textContent)){shown.delete(p);render()}
@@ -131,9 +140,11 @@ function load(input){
     const t=input.trim();let next;
     if(t.startsWith('{')){const j=JSON.parse(t), a=j.actor||j;
       if(!a.system&&!a.monster&&!a.str)throw Error('this JSON is not a creature');
-      next=a.system?C.fromFoundry(a):C.from5e(a)}
+      if(a.monster?.length>1){const all=a.monster.filter(x=>!x._copy).map(x=>C.from5e(x));
+        next=all[0];store(all);next.warnings.push(`${all.length} creatures added to your Library.`)}
+      else next=a.system?C.fromFoundry(a):C.from5e(a)}
     else{if(!/\b(armor class|AC|hit points|HP)\b/i.test(t))throw Error('no Armor Class or Hit Points found');next=C.fromText(t)}
-    snap();c=next;started=true;shown.clear();render();return true;
+    next.size=size(next.size);snap();c=next;started=true;shown.clear();render();return true;
   }catch(err){$('msg').innerHTML=`<li>Couldn’t import: ${esc(err.message)}.</li>`;return false}
 }
 async function pdfText(file){
@@ -153,7 +164,30 @@ async function open(file){
 for(const id of ['file','file2'])$(id).onchange=e=>{open(e.target.files[0]);e.target.value=''};
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];f?open(f):load(e.dataTransfer.getData('text'))});
-addEventListener('paste',e=>{if(e.target.isContentEditable)return;const t=e.clipboardData.getData('text');if(t){e.preventDefault();load(t)}});
+addEventListener('paste',e=>{if(e.target.isContentEditable)return;const t=e.clipboardData.getData('text');if(t&&load(t)){e.preventDefault();$('raw').value=''}});
+$('go').onclick=()=>{if(load($('raw').value))$('raw').value=''};
+const fresh=extra=>{snap();c={...C.blank(),...extra};started=true;shown.clear();render()};
+$('sample').onclick=()=>fresh({name:'Ashen Guard',alignment:'lawful neutral',ac:16,armor:'chain shirt, shield',hp:45,hd:'6d8 + 18',cr:'2',abil:{str:16,dex:12,con:16,int:10,wis:11,cha:10},saves:'Con +5',skills:'Athletics +5, Perception +2',senses:'passive Perception 12',languages:'Common',
+  actions:[{name:'Multiattack',text:'The guard makes two melee attacks.'},{name:'Longsword',text:'Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) slashing damage.'}]});
+$('lib').addEventListener('beforetoggle',e=>{if(e.newState!=='open')return;
+  const list=Object.values(readLib()).sort((a,b)=>a.name.localeCompare(b.name));
+  $('lib').innerHTML='<div><button data-new>New creature</button></div>'+list.map(x=>`<div><button data-open="${esc(x.id)}">${esc(x.name)} (CR ${esc(x.cr)})</button><button data-del="${esc(x.id)}" aria-label="Delete ${esc(x.name)}">×</button></div>`).join('')});
+$('lib').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const {open:id,del}=b.dataset, l=readLib();
+  if('new' in b.dataset)fresh();
+  if(id&&l[id]){snap();c=l[id];started=true;shown.clear();render()}
+  if(del){if(!confirm(`Delete ${l[del].name}? This can’t be undone.`))return;
+    delete l[del];try{localStorage.setItem(LIB,JSON.stringify(l))}catch{}
+    history=history.filter(x=>x.c.id!==del);$('undo').disabled=!history.length;
+    if(c.id===del){c=C.blank();started=false;try{localStorage.removeItem(KEY)}catch{}render()}}
+  $('lib').hidePopover();
+};
+let depth=0;const drag=on=>document.documentElement.classList.toggle('drag',on);
+addEventListener('dragenter',()=>{depth++;drag(true)});
+addEventListener('dragleave',()=>{if(--depth<=0){depth=0;drag(false)}});
+addEventListener('drop',()=>{depth=0;drag(false)});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key==='z'&&!e.target.isContentEditable&&e.target.tagName!=='TEXTAREA'){e.preventDefault();$('undo').click()}});
 $('blank').onclick=()=>{snap();c=C.blank();started=true;render()};
 $('ed').onchange=e=>{opt.ed=e.target.value;render()};
 addEventListener('afterprint',()=>{document.title='Creature Converter'});

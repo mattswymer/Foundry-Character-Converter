@@ -203,7 +203,6 @@ export function toFoundry(c) {
   const id=()=>Array.from({length:16},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[Math.random()*36|0]).join('');
   const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const saves=bonuses(c.saves), sk=bonuses(c.skills), t=v=>({value:[],custom:v});
-  const skillByName=Object.fromEntries(Object.entries(SKILLS).map(([code,[name]])=>[name.toLowerCase(),code]));
   const items=Object.keys(SECTIONS).flatMap(k=>c[k].map(e=>{const a=id(), type={actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary'}[k];
     return {_id:id(),name:e.name||'Feature',type:'feat',img:'icons/svg/item-bag.svg',system:{type:{value:'monster'},description:{value:e.text.split('\n').map(p=>`<p>${esc(p)}</p>`).join('')},activities:type?{[a]:{_id:a,type:'utility',activation:{type,value:1}}}:{}}}}));
   return {name:c.name,type:'npc',img:'icons/svg/mystery-man.svg',items,effects:[],system:{
