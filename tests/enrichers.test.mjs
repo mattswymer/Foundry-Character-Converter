@@ -347,7 +347,7 @@ test("default damage output includes average values and inline roll formulas res
     system: {
       ...actor.system,
       details: { ...actor.system.details, cr: 5 },
-      abilities: { ...actor.system.abilities, cha: { value: 16, mod: null, proficient: 0 } }
+      abilities: { ...actor.system.abilities, str: { value: 10, mod: null, proficient: 0 }, cha: { value: 16, mod: null, proficient: 0 } }
     }
   };
   assert.equal(resolveEnrichers("[[5*@details.cr]]", favian, null), "25");
