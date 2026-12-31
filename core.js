@@ -214,6 +214,7 @@ const enrichDamage=(cmd,raw,actor,item)=>{
     return format==="extended"?"Hit: "+joined+" damage":format==="long"?joined+" damage":joined;
   }
   const {named,rest}=tokenizeOptions(raw),activity=getActivity(item,cmd,named);
+  if(named.activity&&(!activity||named.formula))return null;
   const explicit=named.formula;
   const hasInlineFormula=rest.some(t=>/\d+d\d+|^[+-]?\d+$|^@|^[+-]@/i.test(t));
   let parts=[];
@@ -261,6 +262,7 @@ const enrichDamage=(cmd,raw,actor,item)=>{
 };
 const enrichAttack=(raw,actor,item)=>{
   const {named,rest}=tokenizeOptions(raw),activity=getActivity(item,"attack",named);
+  if(named.activity&&(!activity||named.formula))return null;
   let ability=itemAbility(item,activity,actor),bonus;
   if(named.formula!==undefined){const value=resolveFormula(named.formula,actor,item,activity);bonus=calculateFlatFormula(value)??Number(value);}
   else if(rest.some(x=>/^[+-]?\d+$/.test(x))&&!activity)bonus=Number(rest.find(x=>/^[+-]?\d+$/.test(x)));
@@ -299,6 +301,7 @@ const enrichAttack=(raw,actor,item)=>{
 };
 const enrichCheckSave=(cmd,raw,actor,item)=>{
   const {named,rest}=tokenizeOptions(raw),activity=getActivity(item,cmd,named);
+  if(named.activity&&(!activity||named.ability||named.skill||named.tool||named.vehicle))return null;
   let ability=named.ability||activity?.save?.ability?.[0]||activity?.check?.ability;
   if(!ability)ability=rest.map(x=>x.toLowerCase()).find(x=>ABILITY_NAMES[x]||ABILITY_NAMES[x.slice(0,3)]||x.includes("/")&&x.split("/").every(y=>ABILITY_NAMES[y]));
   if(ability==="spellcasting")ability=actor?.system?.attributes?.spellcasting||"int";
