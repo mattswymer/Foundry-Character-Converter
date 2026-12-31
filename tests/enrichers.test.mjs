@@ -438,3 +438,25 @@ test("5eTools 2024 action tags resolve saves and use 2024 attack wording", () =>
   assert.match(text, /Melee Attack Roll:/);
   assert.doesNotMatch(text, /\{@actSave|\{@atk/);
 });
+
+test("Foundry custom language values are expanded through the language lookup", () => {
+  const languageActor = structuredClone(actor);
+  languageActor.system.traits.languages = { value: [], custom: "deep, cant" };
+  const creature = fromFoundry(languageActor);
+  assert.equal(creature.languages, "Deep Speech, Thieves' Cant");
+});
+
+test("Foundry import does not duplicate an existing recharge or per-day suffix", () => {
+  const featureActor = structuredClone(actor);
+  featureActor.items = [{
+    _id: "daily-feature", name: "Channel Divinity (3/Day)", type: "feat",
+    system: {
+      uses: { max: "3", recovery: [{ period: "day" }] },
+      description: { value: "A divine feature." }
+    }
+  }];
+  assert.equal(fromFoundry(featureActor).traits[0].name, "Channel Divinity (3/Day)");
+  featureActor.items[0].name = "Arcane Pulse (Recharge 5–6)";
+  featureActor.items[0].system.uses = { recovery: [{ period: "recharge", formula: 5 }] };
+  assert.equal(fromFoundry(featureActor).traits[0].name, "Arcane Pulse (Recharge 5–6)");
+});
