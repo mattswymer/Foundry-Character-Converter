@@ -331,7 +331,7 @@ const spellcastingText=actor=>{
     profiles.get(key).spells.push(spell);
   }
   const linkedFrequency=spell=>{
-    const cachedFor=spell.flags?.dnd5e?.cachedFor||"";
+    const cachedFor=spell.flags?.dnd5e?.cachedFor||spell._source?.flags?.dnd5e?.cachedFor||"";
     const match=cachedFor.match(/\.Item\.([^.]+)\.Activity\.([^.]+)$/);
     if(!match)return null;
     const owner=(actor.items||[]).find(i=>getItemId(i)===match[1]);
@@ -341,23 +341,52 @@ const spellcastingText=actor=>{
     let frequency=uses.label||"";
     if(!frequency&&max>0){
       const period=uses.recovery?.[0]?.period;
-      frequency=period==="recharge"?max+"/Recharge "+(uses.recovery?.[0]?.formula||"6"):max+"/"+({sr:"Short Rest",lr:"Long Rest",day:"Day",dawn:"Dawn",dusk:"Dusk",initiative:"Initiative"}[period]||"Day");
+      frequency=period==="recharge"?max+"/Recharge "+(uses.recovery?.[0]?.formula||"6"):max+"/"+({sr:"Short Rest",lr:"Long Rest",day:"Day",dawn:"Dawn",dusk:"Dusk",initiative:"Initiative",turnStart:"Turn",turnEnd:"Turn",turn:"Turn"}[period]||"Day");
     }
-    if(!frequency&&!activity.spell?.level)frequency="At Will";
+    if(!frequency&&activity.spell?.level==null)frequency="At Will";
     return {frequency,max,spent:Number(uses.spent||0)};
   };
   const frequencyLabel=spell=>{
     const linked=linkedFrequency(spell);
     if(linked?.frequency)return linked.frequency;
     const uses=spell.system?.uses||{};
-    if(uses.label)return uses.label;
+    const activityLabel=getActivities(spell).map(a=>a.uses?.label).find(Boolean);
+    if(uses.label||activityLabel)return uses.label||activityLabel;
     const max=Number(uses.max||0),period=uses.recovery?.[0]?.period;
     if(max>0)return max+"/"+({sr:"Short Rest",lr:"Long Rest",day:"Day",dawn:"Dawn",dusk:"Dusk",recharge:"Recharge "+(uses.recovery?.[0]?.formula||"6")}[period]||"Day");
     return "At Will";
   };
+  const spellAttackLabel=(profile)=>{
+    const bonuses=new Set();let hasUnlabeled=false;
+    for(const spell of profile.spells){
+      for(const activity of getActivities(spell).filter(a=>a.type==="attack")){
+        if(activity.labels?.toHit){bonuses.add(activity.labels.toHit);continue;}
+        const ability=activity.attack?.ability==="spellcasting"
+          ?actor.system?.attributes?.spellcasting||profile.ability
+          :activity.attack?.ability||spell.system?.ability||profile.ability;
+        const extra=calculateFlatFormula(resolveFormula(activity.attack?.bonus||"0",actor,spell,activity))??Number(resolveFormula(activity.attack?.bonus||"0",actor,spell,activity)||0);
+        const value=activity.attack?.flat?extra:abilityMod(actor,ability)+actorProf(actor)+extra;
+        if(Number.isFinite(value))bonuses.add(fmtBonus(value));else hasUnlabeled=true;
+      }
+    }
+    if(hasUnlabeled)bonuses.add(fmtBonus(actorProf(actor)+abilityMod(actor,profile.ability)));
+    if(!bonuses.size)return fmtBonus(actorProf(actor)+abilityMod(actor,profile.ability));
+    return bonuses.size===1?[...bonuses][0]:"varies by spell";
+  };
+  const compareFrequencies=(a,b)=>{
+    const rank=value=>{
+      const normalized=String(value).trim().toLowerCase().replaceAll("-"," ");
+      if(normalized==="at will")return [0,0,normalized];
+      const daily=normalized.match(/^(\d+)\s*\/\s*(day|dawn|dusk)$/);
+      if(daily)return [1,-Number(daily[1]),daily[2]];
+      return [2,0,normalized];
+    };
+    const left=rank(a),right=rank(b);
+    return left[0]-right[0]||left[1]-right[1]||left[2].localeCompare(right[2]);
+  };
   const blocks=[];
   for(const profile of profiles.values()){
-    const a=profile.ability,label=ABILITY_NAMES[a]||"Intelligence",dc=actorDc(actor,a),hit=actorProf(actor)+abilityMod(actor,a);
+    const a=profile.ability,label=ABILITY_NAMES[a]||"Intelligence",dc=actorDc(actor,a),hit=spellAttackLabel(profile);
     const linkedSpells=profile.spells.filter(s=>linkedFrequency(s)),linkedSet=new Set(linkedSpells);
     const slotSpells=profile.spells.filter(s=>["spell","pact",undefined,""].includes(s.system?.method||"spell")&&!linkedSet.has(s));
     const innateSpells=profile.spells.filter(s=>["innate","atwill"].includes(s.system?.method)&&!linkedSet.has(s));
@@ -368,7 +397,7 @@ const spellcastingText=actor=>{
     const groups=new Map();
     for(const spell of slotSpells){const level=Number(spell.system?.level||0);if(!groups.has(level))groups.set(level,[]);groups.get(level).push(spell.name);}
     if(hasSlots&&atWill.length){if(!groups.has(0))groups.set(0,[]);groups.get(0).push(...atWill.map(s=>s.name));}
-    const lines=["The "+(actor.name||"creature")+" casts one of the following spells, using "+label+" as the spellcasting ability (spell save DC "+dc+", "+fmtBonus(hit)+" to hit):"];
+    const lines=["The "+(actor.name||"creature")+" casts one of the following spells, using "+label+" as the spellcasting ability (spell save DC "+dc+", "+hit+" to hit):"];
     for(const [level,names] of [...groups].sort((x,y)=>x[0]-y[0])){
       let slot="";
       if(level>0){const data=actor.system?.spells?.["spell"+level];if(data?.max)slot=" ("+(data.value??data.max)+"/"+data.max+" slots)";}
@@ -382,16 +411,23 @@ const spellcastingText=actor=>{
     };
     const freqGroups=new Map();
     for(const spell of frequencySpells){const freq=frequencyLabel(spell);if(!freqGroups.has(freq))freqGroups.set(freq,[]);freqGroups.get(freq).push(spellDisplayName(spell));}
-    for(const [freq,names] of freqGroups)lines.push(freq+": "+names.join(", "));
+    for(const [freq,names] of [...freqGroups].sort((x,y)=>compareFrequencies(x[0],y[0])))lines.push(freq+": "+names.join(", "));
     blocks.push(lines.join("\n"));
   }
   return blocks.join("\n\n");
 };
+const resolveSpellcastingTag=(match,config,actor)=>{
+  if(config){
+    const target=config.trim().replace(/^@/,""),id=target.split(".").pop();
+    if(!actor?._id||id!==actor._id)return match;
+  }
+  return spellcastingText(actor)||match;
+};
 export function resolveEnrichers(html, actor, ownerItem) {
   const items=actor?.items||[];
   let out=String(html||"");
-  out=out.replace(/<p>\s*\[\[\/spellcasting(?:\s+([^\]]+))?\]\]\s*<\/p>/gi,m=>{const text=spellcastingText(actor);return text?"<p>"+text.replace(/\n/g,"</p><p>")+"</p>":m;});
-  out=out.replace(/\[\[\/spellcasting(?:\s+([^\]]+))?\]\]/gi,m=>spellcastingText(actor)||m);
+  out=out.replace(/<p>\s*\[\[\/spellcasting(?:\s+([^\]]+))?\]\]\s*<\/p>/gi,(m,config)=>{const text=resolveSpellcastingTag(m,config,actor);return text!==m?"<p>"+text.replace(/\n/g,"</p><p>")+"</p>":m;});
+  out=out.replace(/\[\[\/spellcasting(?:\s+([^\]]+))?\]\]/gi,(m,config)=>resolveSpellcastingTag(m,config,actor));
   out=out.replace(/\[\[(lookup)\s+([^\]]+)\]\](?:\{([^}]*)\})?/gi,(m,cmd,args,label)=>{
     const parsed=tokenizeOptions(args),path=parsed.rest[0]||"",activity=parsed.named.activity?getActivities(ownerItem).find(a=>(a._id||a.id)===parsed.named.activity):null;
     let value=resolvePath(path,actor,ownerItem,activity);
