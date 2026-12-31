@@ -5,8 +5,8 @@ import { resolveEnrichers, fromFoundry } from "../core.js";
 class TestDOMParser {
   parseFromString(html) {
     const text = String(html ?? "")
-      .replace(/<br\\s*\\/?\\s*>/gi, "\\n")
-      .replace(/<\\/(?:p|div|li|h[1-6])>/gi, "\\n")
+      .replace(/<br\s*\/?\s*>/gi, "\n")
+      .replace(/<\/(?:p|div|li|h[1-6])>/gi, "\n")
       .replace(/<[^>]*>/g, "")
       .replace(/&amp;/g, "&")
       .replace(/&lt;/g, "<")
