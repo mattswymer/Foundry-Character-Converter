@@ -170,7 +170,7 @@ const tokenizeOptions=raw=>{
 };
 const activityDamageParts=(item,activity,actor,attackMode)=>{
   const parts=[];
-  const activityParts=activity?.damage?.parts?.length?activity.damage.parts:activity?.healing?.parts||[];
+  const activityParts=activity?.damage?.parts?.length?activity.damage.parts:activity?.healing?.parts?.length?activity.healing.parts:activity?.healing?[activity.healing]:[];
   for(const p of activityParts){
     let formula=p.custom?.enabled&&p.custom.formula?p.custom.formula:
       p.formula||[p.number!=null&&p.denomination!=null?p.number+"d"+p.denomination:"",p.bonus].filter(Boolean).join(" + ");
@@ -428,8 +428,8 @@ export const spellcastingText=actor=>{
         const entries=slotSpells.filter(s=>Number(s.system?.level||0)===level);
         const pact=entries.some(s=>s.system?.method==="pact");
         const data=pact?actor.system?.spells?.pact:actor.system?.spells?.["spell"+level];
-        const maximum=Number(data?.max),remaining=Number(data?.value??maximum);
-        if(data&&(!pact||data.level==null||Number(data.level)===level)&&maximum>0&&Number.isFinite(remaining))slot=" ("+remaining+"/"+maximum+" slots)";
+        const maximum=Number(data?.max);
+        if(data&&(!pact||data.level==null||Number(data.level)===level)&&maximum>0)slot=" ("+maximum+" slots)";
       }
       const ordinal=level===1?"1st":level===2?"2nd":level===3?"3rd":level+"th";
       lines.push((level===0?"Cantrips (at will)":ordinal+" level"+slot)+": "+names.join(", "));
@@ -448,6 +448,13 @@ export const spellcastingText=actor=>{
     blocks.push(lines.join("\n"));
   }
   return blocks.join("\n\n");
+};
+const resolveAward=(raw,label)=>{
+  const amounts=raw.match(/\d+(?:\.\d+)?(?:d\d+)?\s*(?:pp|gp|ep|sp|cp|xp)\b/gi)||[];
+  if(!amounts.length)return label||"Award";
+  const names={pp:"(P)",gp:"(G)",ep:"(E)",sp:"(S)",cp:"(C)",xp:"XP"};
+  const values=amounts.map(value=>{const m=value.match(/^(.*?)(pp|gp|ep|sp|cp|xp)$/i);return m?m[1].trim()+" "+names[m[2].toLowerCase()]:value;});
+  return values.join(", ")+(/\beach\b/i.test(raw)?" each":"")+" ["+(label||"Award")+"]";
 };
 const resolveSpellcastingTag=(match,config,actor)=>{
   if(config){
@@ -470,9 +477,10 @@ export function resolveEnrichers(html, actor, ownerItem) {
     if(style==="lowercase")value=value.toLowerCase();else if(style==="uppercase")value=value.toUpperCase();else if(style==="capitalize")value=value.charAt(0).toUpperCase()+value.slice(1);
     return value;
   });
-  out=out.replace(/\[\[\/(attack|damage|heal|save|check|skill|tool|concentration|r|roll|item)\b([^\]]*)\]\](?:\{([^}]*)\})?/gi,(m,cmd,args,label)=>{
-    if(label)return label;
+  out=out.replace(/\[\[\/(attack|damage|heal|save|check|skill|tool|concentration|r|roll|item|award)\b([^\]]*)\]\](?:\{([^}]*)\})?/gi,(m,cmd,args,label)=>{
     const lower=cmd.toLowerCase();
+    if(lower==="award")return resolveAward(args,label);
+    if(label)return label;
     if(lower==="attack")return enrichAttack(args,actor,ownerItem)||m;
     if(lower==="damage"||lower==="heal")return enrichDamage(lower,args,actor,ownerItem)||m;
     if(["save","check","skill","tool","concentration"].includes(lower))return enrichCheckSave(lower,args,actor,ownerItem)||m;

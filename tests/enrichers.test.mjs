@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveEnrichers, fromFoundry, fromText, from5e, toFoundry, to5e, toText, toMarkdown, blank } from "../core.js";
+import { readFile } from "node:fs/promises";
+import { resolveEnrichers, fromFoundry, fromText, from5e, toFoundry, to5e, toText, toMarkdown, toBrewery, captureDerived, recalculateDerived, blank } from "../core.js";
 
 class TestDOMParser {
   parseFromString(html) {
@@ -398,7 +399,7 @@ test("text import keeps names containing 'from' and wrapped Prone text in the sa
     "Traits",
     "Touch from Beyond. The target gains an unusual benefit.",
     "Prone. The target falls to the ground."
-  ].join("\n"));
+  ].join(String.fromCharCode(10)));
   assert.equal(creature.traits.length, 1);
   assert.equal(creature.traits[0].name, "Touch from Beyond");
   assert.match(creature.traits[0].text, /Prone\. The target falls to the ground\./);
@@ -503,4 +504,283 @@ ___
   assert.equal(creature.cr, "8");
   assert.equal(creature.traits[0].name, "Fowl Appearance");
   assert.equal(creature.actions[0].name, "Bulldog Rake");
+});
+
+
+test("Foundry export creates linked attack and damage activities with average damage", () => {
+  const source=blank();
+  source.name="Activity Test";
+  source.actions=[{name:"Claw",text:"Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 11 (2d8 + 2) piercing damage."}];
+  const exported=toFoundry(source);
+  const item=exported.items.find(x=>x.name==="Claw");
+  const activity=Object.values(item.system.activities)[0];
+  assert.equal(activity.type,"attack");
+  assert.equal(activity.attack.bonus,"5");
+  assert.equal(activity.attack.flat,true);
+  assert.equal(activity.damage.parts[0].custom.formula,"2d8 + 2");
+  assert.match(item.system.description.value,/\[\[\/attack activity=/);
+  assert.match(item.system.description.value,/\[\[\/damage activity=/);
+  const modernExport=toFoundry(source,"24");
+  const modernDescription=modernExport.items.find(x=>x.name==="Claw").system.description.value;
+  assert.match(modernDescription,/format=extended rules=2024/);
+  const restored=fromFoundry(exported);
+  assert.match(restored.actions[0].text,/Melee Weapon Attack: \+5 to hit, reach 5 ft, one target/);
+  assert.match(restored.actions[0].text,/Hit: 11 \(2d8 \+ 2\) piercing damage/);
+});
+
+test("Foundry export creates save activities and keeps damage linked", () => {
+  const source=blank();
+  source.actions=[{name:"Fire Burst",text:"Each creature must make a DC 15 Dexterity saving throw. Failure: 10 (3d6) fire damage."}];
+  const exported=toFoundry(source),item=exported.items.find(x=>x.name==="Fire Burst");
+  const activity=Object.values(item.system.activities)[0];
+  assert.equal(activity.type,"save");
+  assert.deepEqual(activity.save.ability,["dex"]);
+  assert.equal(activity.save.dc.formula,"15");
+  assert.equal(activity.damage.parts[0].custom.formula,"3d6");
+  assert.match(item.system.description.value,/\[\[\/save activity=/);
+  assert.match(item.system.description.value,/\[\[\/damage activity=/);
+});
+
+test("Foundry export preserves gear, initiative, and structured senses", () => {
+  const source=blank();
+  source.gear="Longsword, Shield";
+  source.initiative="+3";
+  source.senses="darkvision 60 ft., blindsight 30 ft., passive Perception 14";
+  const exported=toFoundry(source);
+  assert.deepEqual(exported.items.filter(x=>x.type==="loot").map(x=>x.name),["Longsword","Shield"]);
+  assert.equal(exported.system.attributes.init.roll.bonus,"+3");
+  assert.equal(exported.system.attributes.senses.ranges.darkvision,60);
+  assert.equal(exported.system.attributes.senses.ranges.blindsight,30);
+  const restored=fromFoundry(exported);
+  assert.equal(restored.gear,"Longsword, Shield");
+  assert.equal(restored.initiative,"+3");
+});
+
+test("Foundry skill bonuses with whitespace around the sign are numeric", () => {
+  const skillActor=structuredClone(actor);
+  skillActor.system.skills={prc:{value:1,ability:"wis",bonuses:{check:"+ 2"}}};
+  assert.equal(fromFoundry(skillActor).skills,"Perception +9");
+});
+
+test("award enrichers resolve currency and XP amounts", () => {
+  assert.equal(resolveEnrichers("[[/award 50gp 50xp]]",actor,null),"50 (G), 50 XP [Award]");
+  assert.equal(resolveEnrichers("[[/award 100gp each]]{Give gold}",actor,null),"100 (G) each [Give gold]");
+});
+
+test("5eTools action success, trigger, and response tags are normalized", () => {
+  const creature=from5e({monster:[{name:"Tag Test",size:["M"],type:"humanoid",ac:[12],hp:{average:10},speed:{walk:30},str:10,dex:10,con:10,int:10,wis:10,cha:10,
+    action:[{name:"Test",entries:["{@actTrigger} The creature moves. {@actSaveSuccess} It succeeds. {@actResponse} It reacts."]}]}]});
+  assert.equal(creature.actions[0].text,"Trigger: The creature moves. Success: It succeeds. Response: It reacts.");
+});
+
+test("text importer preserves connectors, wrapped conditions, metadata continuations, description, gear, and initiative", () => {
+  const creature=fromText([
+    "Monster Manual",
+    "Clockwork Guardian",
+    "Medium construct, unaligned",
+    "Armor Class 17",
+    "Hit Points 45 (6d8 + 18)",
+    "Speed 30 ft.",
+    "Initiative +2",
+    "Resistances bludgeoning, piercing, and slashing",
+    "from nonmagical attacks",
+    "Senses darkvision 60 ft.",
+    "passive Perception 12",
+    "Gear longsword, shield",
+    "Challenge 3 (700 XP)",
+    "Traits",
+    "Voice with No Body. The guardian speaks.",
+    "Blinded. The target cannot see.",
+    "Restrained. The target cannot move.",
+    "Unconscious. The target is incapacitated.",
+    "Guard in the Shadows. The guardian hides.",
+    "Call for Help. The guardian signals an ally.",
+    "Actions",
+    "Strike into the Void. The guardian attacks.",
+    "Description",
+    "This is the trailing lore paragraph."
+  ].join("\n"));
+  assert.equal(creature.name,"Clockwork Guardian");
+  assert.equal(creature.resist,"bludgeoning, piercing, and slashing from nonmagical attacks");
+  assert.equal(creature.senses,"darkvision 60 ft. passive Perception 12");
+  assert.equal(creature.initiative,"+2");
+  assert.equal(creature.gear,"longsword, shield");
+  assert.equal(creature.traits[0].name,"Voice with No Body");
+  assert.ok(creature.traits[0].text.includes("Blinded. The target cannot see."));
+  assert.ok(creature.traits[0].text.includes("Restrained. The target cannot move."));
+  assert.ok(creature.traits[0].text.includes("Unconscious. The target is incapacitated."));
+  assert.equal(creature.traits[1].name,"Guard in the Shadows");
+  assert.equal(creature.traits[2].name,"Call for Help");
+  assert.equal(creature.actions[0].name,"Strike into the Void");
+  assert.match(creature.notes,/trailing lore paragraph/);
+});
+
+test("legendary intro is emitted once and re-imports separately from legendary actions", () => {
+  const source=blank();
+  source.name="Old Dragon";
+  source.legendaryIntro="The dragon can take 2 legendary actions.";
+  source.traits=[{name:"Frightful Presence",text:"A frightening aura."}];
+  source.legendary=[{name:"Tail Attack",text:"The dragon attacks."}];
+  for(const output of [toText(source),toMarkdown(source),toBrewery(source)]){
+    assert.equal(output.split(source.legendaryIntro).length-1,1);
+  }
+  const restored=fromText(toBrewery(source));
+  assert.equal(restored.legendaryIntro,source.legendaryIntro);
+  assert.equal(restored.traits[0].name,"Frightful Presence");
+  assert.equal(restored.legendary[0].name,"Tail Attack");
+});
+
+test("ability and CR changes recalculate derived skills and attack activities", () => {
+  const source=blank();
+  source.cr="3";
+  source.abil.str=16;
+  source.abil.wis=14;
+  source.skills="Perception +4";
+  source.actions=[{name:"Claw",text:"Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) slashing damage."}];
+  captureDerived(source);
+  source.cr="7";
+  source.abil.str=18;
+  source.abil.wis=16;
+  recalculateDerived(source);
+  assert.equal(source.skills,"Perception +6");
+  assert.match(source.senses,/passive Perception 16/);
+  assert.match(source.actions[0].text,/Attack: \+7 to hit/);
+  const exported=toFoundry(source),activity=Object.values(exported.items.find(x=>x.name==="Claw").system.activities)[0];
+  assert.equal(activity.attack.flat,false);
+  assert.equal(activity.attack.bonus,"0");
+});
+
+test("Foundry export adds applicable item, language, lookup, and condition enrichers", () => {
+  const source=blank();
+  source.name="Enricher Beast";
+  source.gear="Longsword";
+  source.languages="Deep Speech";
+  source.actions=[{name:"Bite",text:"Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) piercing damage."}];
+  source.traits=[{name:"Speech",text:"Enricher Beast speaks Deep Speech and uses its Bite against blinded targets and deals fire damage."}];
+  const exported=toFoundry(source);
+  const item=exported.items.find(x=>x.name==="Speech");
+  assert.match(item.system.description.value,/\[\[lookup @name\]\]/);
+  assert.match(item.system.description.value,/\[\[language deep\]\]/);
+  assert.match(item.system.description.value,/\[\[\/item Bite\]\]/);
+  assert.match(item.system.description.value,/&Reference\[condition=blinded apply=false\]/);
+  assert.match(item.system.description.value,/&Reference\[damage=fire\]/);
+  const restored=fromFoundry(exported);
+  assert.match(restored.traits[0].text,/Enricher Beast speaks Deep Speech/);
+  assert.doesNotMatch(restored.traits[0].text,/\[\[|Reference\[/);
+});
+
+test("spellcasting text shows maximum available slots rather than remaining slots", () => {
+  const slotActor=structuredClone(actor);
+  slotActor.items.push({_id:"slot-spell",name:"Shield",type:"spell",system:{level:1,method:"spell"}});
+  const result=resolveEnrichers("[[/spellcasting]]",slotActor,spellcasting);
+  assert.match(result,/3 slots/);
+  assert.doesNotMatch(result,/0\/3 slots/);
+});
+
+test("Foundry ranged attack export retains long range", () => {
+  const source=blank();
+  source.actions=[{name:"Longbow",text:"Ranged Weapon Attack: +6 to hit, range 150/600 ft., one target. Hit: 8 (1d8 + 4) piercing damage."}];
+  const exported=toFoundry(source);
+  const item=exported.items.find(x=>x.name==="Longbow");
+  assert.equal(item.system.range.value,150);
+  assert.equal(item.system.range.long,600);
+  const restored=fromFoundry(exported);
+  assert.match(restored.actions[0].text,/range 150\/600 ft/);
+});
+
+test("Foundry export creates check and healing activities", () => {
+  const source=blank();
+  source.actions=[
+    {name:"Trip",text:"The target must succeed on a DC 14 Strength (Athletics) check or fall prone."},
+    {name:"Mend",text:"The creature regains 7 (2d6) hit points."}
+  ];
+  const exported=toFoundry(source);
+  const checkItem=exported.items.find(x=>x.name==="Trip");
+  const checkActivity=Object.values(checkItem.system.activities)[0];
+  assert.equal(checkActivity.type,"check");
+  assert.equal(checkActivity.check.ability,"str");
+  assert.deepEqual(checkActivity.check.associated,["ath"]);
+  const healItem=exported.items.find(x=>x.name==="Mend");
+  const healActivity=Object.values(healItem.system.activities)[0];
+  assert.equal(healActivity.type,"heal");
+  assert.equal(healActivity.healing.custom.formula,"2d6");
+  assert.deepEqual(healActivity.healing.types,["healing"]);
+  const restored=fromFoundry(exported);
+  assert.match(restored.actions.find(x=>x.name==="Mend").text,/regains 7 \(2d6\) hit points/);
+});
+
+test("Foundry export creates a standalone damage activity when no attack roll is stated", () => {
+  const source=blank();
+  source.actions=[{name:"Hazard",text:"Hit: 8 (2d6 + 1) fire damage."}];
+  const exported=toFoundry(source),item=exported.items.find(x=>x.name==="Hazard");
+  const activity=Object.values(item.system.activities)[0];
+  assert.equal(activity.type,"damage");
+  assert.equal(activity.damage.parts[0].custom.formula,"2d6 + 1");
+  assert.match(item.system.description.value,/\[\[\/damage activity=/);
+});
+
+test("Homebrewery backslash line continuations import without JSON parsing", () => {
+  const source=[
+    "{{monster,frame",
+    "## Devouring Nougat Sphinx",
+    "*Stupidly vast annoyance, unoriginal neutral*",
+    "**Armor Class** :: 16 (chain mail, shield)",
+    "**Hit Points** :: 140 (1d4 + 5)",
+    "**Speed** :: 18 ft.",
+    "**Challenge** :: 8 (7154 XP) {{bonus **Proficiency Bonus** +5}}",
+    "***Fowl Appearance.*** While motionless, it looks like a chicken.",
+    "### Actions",
+    "***Bulldog Rake.*** *Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage.",
+    "}}"
+  ].join(String.fromCharCode(92,10));
+  const creature=fromText(source);
+  assert.equal(creature.name,"Devouring Nougat Sphinx");
+  assert.equal(creature.ac,16);
+  assert.equal(creature.hp,140);
+  assert.equal(creature.cr,"8");
+  assert.equal(creature.traits[0].name,"Fowl Appearance");
+  assert.equal(creature.actions[0].name,"Bulldog Rake");
+});
+
+test("representative 2014, 2024, and PDF-copy fixtures import their distinct fields", async () => {
+  const [legacyText,modernText,pdfText]=await Promise.all([
+    readFile(new URL("./fixtures/2014-goblin.txt",import.meta.url),"utf8"),
+    readFile(new URL("./fixtures/2024-goblin.txt",import.meta.url),"utf8"),
+    readFile(new URL("./fixtures/pdf-copy.txt",import.meta.url),"utf8")
+  ]);
+  const legacy=fromText(legacyText),modern=fromText(modernText),pdf=fromText(pdfText);
+  assert.equal(legacy.name,"Goblin");
+  assert.equal(legacy.type,"humanoid (goblinoid)");
+  assert.equal(legacy.actions.length,2);
+  assert.equal(legacy.actions[1].name,"Shortbow");
+  assert.equal(modern.name,"Goblin");
+  assert.equal(modern.initiative,"+2");
+  assert.equal(modern.gear,"Shortsword, Shortbow");
+  assert.equal(modern.actions[0].name,"Shortsword");
+  assert.equal(pdf.name,"Goblin");
+  assert.equal(pdf.resist,"bludgeoning, piercing, and slashing from nonmagical attacks");
+  assert.equal(pdf.senses,"darkvision 60 ft., passive Perception 9");
+  assert.match(pdf.notes,/trailing paragraph/);
+});
+
+test("Foundry-style reach values using self units still create attack activities", () => {
+  const source=blank();
+  source.actions=[{name:"Bite",text:"Melee Weapon Attack: +5 to hit, reach 5 self, one target. Hit: 5 (1d6 + 2) piercing damage."}];
+  const exported=toFoundry(source),item=exported.items.find(x=>x.name==="Bite");
+  const activity=Object.values(item.system.activities)[0];
+  assert.equal(activity.type,"attack");
+  assert.equal(activity.range.value,5);
+  assert.equal(item.system.range.reach,5);
+});
+
+test("Foundry creature biography includes a clickable XP award enricher", () => {
+  const source=blank();
+  source.cr="3";
+  source.notes="A short creature note.";
+  const exported=toFoundry(source);
+  assert.match(exported.system.details.biography.value,/XP Award: \[\[\/award \d+xp\]\]/);
+  const restored=fromFoundry(exported);
+  assert.equal(restored.notes,"A short creature note.");
+  const exportedAgain=toFoundry(restored);
+  assert.equal((exportedAgain.system.details.biography.value.match(/XP Award:/g)||[]).length,1);
 });

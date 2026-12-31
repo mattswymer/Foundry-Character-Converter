@@ -20,13 +20,13 @@ hr{border:0;height:4px;margin:8px 0;background:var(--red);clip-path:polygon(0 0,
 .entry [data-p$=text]{white-space:pre-line}.entry [data-p$=name]{font-weight:700;font-style:italic}
 /* Statblock reordering controls */
 .entry{display:flex;align-items:flex-start;gap:5px;padding:3px 0;border-radius:4px;transition:background .12s,opacity .12s;position:relative}
-.entry .entry-body{flex:1;min-width:0}.drag-handle{position:absolute;left:-19px;top:3px;width:16px;height:20px;padding:2px 0;border:0;background:transparent;color:#8b8173;cursor:grab;opacity:0;touch-action:none;display:grid;place-items:center}
+.entry .entry-body{flex:1;min-width:0}.entry.unclassified{background:#fff0c2;border-left:3px solid #c58a28;padding-left:6px}.review-label{font:10px/1.2 system-ui,sans-serif;color:#8a5b13;white-space:nowrap;align-self:center}.drag-handle{position:absolute;left:-19px;top:3px;width:16px;height:20px;padding:2px 0;border:0;background:transparent;color:#8b8173;cursor:grab;opacity:0;touch-action:none;display:grid;place-items:center}
 .drag-handle:focus-visible,.entry:hover .drag-handle{opacity:.85}.drag-handle:active{cursor:grabbing}.entry.dragging{opacity:.35}
 .entry.drop-before{box-shadow:inset 0 2px 0 #477ca8}.entry.drop-after{box-shadow:inset 0 -2px 0 #477ca8}
 .entry-move{display:flex;flex-direction:column;opacity:0}.entry:hover .entry-move,.entry:focus-within .entry-move{opacity:.8}
 .entry-move button{font:11px/1 system-ui;padding:1px 4px;border:0;background:transparent;color:#756b5f;min-width:20px}.entry-move button:disabled{opacity:.15;cursor:default}
 @media(hover:none){.drag-handle,.entry-move{opacity:.8}}@media(prefers-reduced-motion:reduce){.entry{transition:none}}
-@media print{.drag-handle,.entry-move{display:none!important}.entry{display:block}}
+@media print{.drag-handle,.entry-move,.review-label{display:none!important}.entry{display:block}}
 
 .add{font:12px system-ui;border-style:dashed;background:none;color:var(--red);margin:4px 4px 0 0}.entry{position:relative}
 #sheet.v24{--red:#5b160c;background:#f2ead9;color:#21190f;border:1px solid #b9a98a;border-radius:8px;padding:14px 16px;font-family:Georgia,'Times New Roman',serif;box-shadow:none}.v24 h1{font-variant:small-caps;font-size:24px;letter-spacing:.5px;color:#5b160c;border-bottom:2px solid #5b160c;padding-bottom:5px;margin:0 0 6px}.v24 h2{font-variant:small-caps;font-size:17px;font-weight:400;letter-spacing:.6px;color:#5b160c;border-bottom:1px solid #8d5140;padding:0 0 4px;margin:17px 0 8px}.v24>p{margin:4px 0 12px}.v24 hr{border:0;border-top:1px solid #b9a98a;margin:8px 0}.v24 th{font-size:11px;font-weight:400;color:#665e53}.v24 td{border-bottom:1px solid #b9a98a}.v24 table{border-collapse:collapse;background:#d8d3cc;width:100%;margin:8px 0}.v24 table th,.v24 table td{padding:3px 7px;text-align:center}.v24 table tr:nth-child(odd){background:#d0cbc4}.v24 .red{margin:3px 0}.v24 .entry{display:block;padding:3px 0;gap:0}.v24 .entry-body{font-size:14px;line-height:1.42}.v24 .entry-body [data-p$=name]{font-weight:700;font-style:italic}.v24{column-count:2;column-gap:18px;column-rule:0}.v24>h1,.v24>p,.v24>hr,.v24>.red,.v24>table{column-span:all}.v24 h2,.v24 .entry{break-inside:avoid}.v24 .entry-move{display:none}@media(max-width:620px){.v24{column-count:1}}
@@ -53,7 +53,7 @@ hr{border:0;height:4px;margin:8px 0;background:var(--red);clip-path:polygon(0 0,
 @media print{:root{--bg:#fff}nav,#msg,#paste,.add{display:none!important}main{margin:0;max-width:none;padding:0}#sheet{box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.entry{break-inside:avoid}}
 
 nav{position:sticky;top:0;z-index:2}button:disabled{opacity:.4}
-[popover]{position:fixed;inset:auto;margin:0;padding:10px;background:var(--ui);color:var(--ink);border:1px solid #8896a0;border-radius:8px;box-shadow:0 8px 30px #0005}
+[popover]{position:fixed;inset:auto;margin:0;padding:10px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);box-sizing:border-box;overflow:auto;background:var(--ui);color:var(--ink);border:1px solid #8896a0;border-radius:8px;box-shadow:0 8px 30px #0005}
 [popover] div{display:flex;gap:6px;margin-bottom:6px}[popover] button:first-child{flex:1;text-align:left}
 #start{text-align:center;border:2px dashed #8896a0;border-radius:12px;padding:32px 16px;background:var(--ui)}#start textarea{min-height:140px;margin:12px 0}
 .remove{border:0;background:none;color:var(--red);padding:0 6px}@media(hover:hover){.remove{opacity:0}.entry:hover .remove,.remove:focus-visible{opacity:1}}
@@ -84,7 +84,7 @@ dialog{width:min(640px,92vw);box-sizing:border-box;background:var(--ui);color:va
 <script type="module">
 import * as C from './core.js';
 const $=id=>document.getElementById(id), KEY='creature-v1';
-document.querySelectorAll('[popover]').forEach(p=>p.addEventListener('beforetoggle',e=>{if(e.newState!=='open')return;const trigger=e.source||document.querySelector(`[popovertarget="${p.id}"]`);if(!trigger)return;const r=trigger.getBoundingClientRect();p.style.left=Math.max(8,Math.min(r.left,window.innerWidth-p.offsetWidth-8))+'px';p.style.top=Math.min(window.innerHeight-p.offsetHeight-8,r.bottom+6)+'px'}));
+document.querySelectorAll('[popover]').forEach(p=>{p.addEventListener('beforetoggle',()=>{p.style.maxWidth='calc(100vw - 16px)';p.style.maxHeight='calc(100vh - 16px)';});p.addEventListener('toggle',e=>{if(e.newState!=='open')return;const trigger=document.querySelector(`[popovertarget="${p.id}"]`);if(!trigger)return;const r=trigger.getBoundingClientRect(),w=p.getBoundingClientRect().width,h=p.getBoundingClientRect().height;p.style.left=Math.max(8,Math.min(r.left,window.innerWidth-w-8))+'px';p.style.top=Math.max(8,Math.min(r.bottom+6,window.innerHeight-h-8))+'px';});});
 let c=C.blank(), opt={ed:'14',columns:1};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s){c=s.c;opt=s.opt}}catch{}
 // Add newly supported sections when opening creatures saved by older versions.
@@ -100,7 +100,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,m=>`&#${m.charCodeAt(0)};`);
 const E=(p,v)=>`<span contenteditable="plaintext-only" data-p="${p}">${esc(v)}</span>`;
 const has=v=>String(v??'').trim()!=='';
 const m=k=>C.sign(C.mod(c.abil[k]));
-const FIELDS={armor:'Armor details',hd:'Hit Dice',speed:'Speed',saves:'Saving Throws',skills:'Skills',vuln:'Damage Vulnerabilities',resist:'Damage Resistances',immune:'Damage Immunities',cimmune:'Condition Immunities',senses:'Senses',languages:'Languages'};
+const FIELDS={armor:'Armor details',hd:'Hit Dice',speed:'Speed',initiative:'Initiative',gear:'Gear',saves:'Saving Throws',skills:'Skills',vuln:'Damage Vulnerabilities',resist:'Damage Resistances',immune:'Damage Immunities',cimmune:'Condition Immunities',senses:'Senses',languages:'Languages'};
 let started=!!localStorage.getItem(KEY), libraryEligible=!!localStorage.getItem(KEY), history=[], shown=new Set();
 const snap=()=>{history.push({c:structuredClone(c),started,libraryEligible});if(history.length>30)history.shift();libraryEligible=true;$('undo').disabled=false};
 const row=p=>has(c[p])||shown.has(p)?`<div class="red"><b>${FIELDS[p]}</b> ${E(p,c[p])}</div>`:'';
@@ -110,7 +110,7 @@ const xpText=()=>opt.ed==='24'?`XP ${C.xp(c.cr)}; PB +${C.pb(c.cr)}`:`${C.xp(c.c
 function derived(){
   for(const e of $('sheet').querySelectorAll('[data-m]'))e.textContent=m(e.dataset.m);
   for(const e of $('sheet').querySelectorAll('[data-s]'))e.textContent=saveOf(e.dataset.s);
-  const i=$('sheet').querySelector('[data-init]');if(i)i.textContent=`${m('dex')} (${10+C.mod(c.abil.dex)})`;
+  const i=$('sheet').querySelector('[data-init]');if(i)i.textContent=has(c.initiative)?c.initiative:`${m('dex')} (${10+C.mod(c.abil.dex)})`;
   const x=$('sheet').querySelector('[data-xp]');if(x)x.textContent=xpText();
   const pb=$('sheet').querySelector('.pb-value');if(pb)pb.innerHTML=`<b>Proficiency Bonus</b> +${C.pb(c.cr)}`;
 }
@@ -125,14 +125,15 @@ function render(){
   <div class="red"><b>${v24?'HP':'Hit Points'}</b> ${E('hp',c.hp)}${extra('hd')}</div>${row('speed')}<hr>`;
   h+=v24?`<table><tr><th></th><th></th><th>MOD</th><th>SAVE</th><th></th><th></th><th>MOD</th><th>SAVE</th></tr>${[0,1,2].map(i=>{const a=C.AB[i],b=C.AB[i+3];return `<tr><th>${a.toUpperCase()}</th><td>${ab(a)}</td><td data-m="${a}"></td><td data-s="${a}"></td><th>${b.toUpperCase()}</th><td>${ab(b)}</td><td data-m="${b}"></td><td data-s="${b}"></td></tr>`}).join('')}</table>`
     :`<table><tr>${C.AB.map(k=>`<th>${k.toUpperCase()}</th>`).join('')}</tr><tr>${C.AB.map(k=>`<td>${ab(k)} (<span data-m="${k}"></span>)</td>`).join('')}</tr></table><hr>`;
-  h+=Object.keys(FIELDS).slice(3).map(row).join('');
+  h+=Object.keys(FIELDS).slice(3).filter(p=>!(v24&&p==='initiative')).map(row).join('');
   h+=`<div class="red challenge-line"><b>${v24?'CR':'Challenge'}</b><span>${E('cr',c.cr)}</span><span class="xp-value">(<span data-xp></span>)</span>${v24?'':`<span class="pb-value"><b>Proficiency Bonus</b> +${C.pb(c.cr)}</span>`}</div><hr>`;
   if(!v24)h+='</div>'; else h=`<h1>${E('name',c.name)}</h1><div class="statblock-top">${h}</div>`;
   h+='<div class="statblock-flow">';
   for(const [k,title] of Object.entries(C.SECTIONS)){
     if(c[k].length&&(v24||k!=='traits'))h+=`<h2>${title}</h2>`;
     if(k==='legendary'&&has(c.legendaryIntro))h+=`<div class="entry"><div class="entry-body">${E('legendaryIntro',c.legendaryIntro)}</div></div>`;
-    h+=c[k].map((e,i)=>`<div class="entry" data-entry-section="${k}" data-entry-index="${i}">
+    h+=c[k].map((e,i)=>`<div class="entry${e.name?'':' unclassified'}" data-entry-section="${k}" data-entry-index="${i}">
+      ${e.name?'':'<span class="review-label">Review import</span>'}
       <button class="drag-handle" type="button" draggable="true" aria-label="Drag to reorder ${esc(e.name||title)}" title="Drag to reorder">⠿</button>
       <div class="entry-body">${E(`${k}.${i}.name`,e.name)}${e.name?'. ':''}${E(`${k}.${i}.text`,e.text)}</div>
       <div class="entry-move"><button type="button" data-move="${k}.${i}.-1" aria-label="Move up" ${i===0?'disabled':''}>▲</button><button type="button" data-move="${k}.${i}.1" aria-label="Move down" ${i===c[k].length-1?'disabled':''}>▼</button></div>
@@ -145,7 +146,7 @@ function render(){
     +Object.entries(FIELDS).filter(([p])=>!has(c[p])).map(([p,l])=>`<div><button data-field="${p}">${l}</button></div>`).join('');
   save();
 }
-const FMT={foundry:['Foundry JSON','json',()=>JSON.stringify(C.toFoundry(c),null,2)],e5:['5eTools JSON','json',()=>JSON.stringify(C.to5e(c),null,2)],text:['Plain text','txt',()=>C.toText(c)],brew:['Homebrewery','md',()=>C.toBrewery(c)],md:['Markdown','md',()=>C.toMarkdown(c)]};
+const FMT={foundry:['Foundry JSON','json',()=>JSON.stringify(C.toFoundry(c,opt.ed),null,2)],e5:['5eTools JSON','json',()=>JSON.stringify(C.to5e(c),null,2)],text:['Plain text','txt',()=>C.toText(c)],brew:['Homebrewery','md',()=>C.toBrewery(c)],md:['Markdown','md',()=>C.toMarkdown(c)]};
 $('out').innerHTML='<div><button data-print>Print or save PDF</button></div>'+Object.entries(FMT).map(([k,[l]])=>`<div><button data-dl="${k}">Download ${l}</button><button data-copy="${k}">Copy</button></div>`).join('');
 $('out').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;const {dl,copy}=b.dataset;
@@ -169,12 +170,21 @@ $('sheet').addEventListener('input',e=>{
   const p=e.target.dataset.p;if(!p)return;
   const path=p.split('.'), key=path.pop(), obj=path.reduce((o,k)=>o[k],c), v=e.target.textContent;
   obj[key]=(path[0]==='abil'||p==='ac'||p==='hp')?parseInt(v)||0:v;
+  if(p==='cr'||path[0]==='abil'){
+    C.recalculateDerived(c);
+    for(const el of $('sheet').querySelectorAll('[data-p]')){
+      const q=el.dataset.p,parts=q.split('.');
+      if(q==='skills'||q==='senses')el.textContent=c[q];
+      else if(parts.length===3&&parts[2]==='text'&&c[parts[0]]?.[parts[1]])el.textContent=c[parts[0]][parts[1]].text;
+    }
+  }
   libraryEligible=true;derived();save();
 });
 $('sheet').addEventListener('focusout',e=>{
   const p=e.target.dataset.p;if(!p||!before||e.target.textContent===before.text)return;
-  history.push({c:before.c,started:true});$('undo').disabled=false;
+  history.push({c:before.c,started:true,libraryEligible});$('undo').disabled=false;
   if(p==='size'){c.size=size(c.size,before.c.size);e.target.textContent=c.size;save()}
+  if(p==='skills'||p.endsWith('.text'))C.captureDerived(c);
   if(libraryEligible)store([c]);
   const [k,i,f]=p.split('.');
   if(f&&c[k][i]&&!has(c[k][i].name)&&!has(c[k][i].text)){c[k].splice(i,1);render();if(libraryEligible)store([c])}
@@ -203,7 +213,7 @@ $('sheet').addEventListener('drop',e=>{
   snap();const [item]=c[source.section].splice(source.index,1);let at=index+(after?1:0);if(source.section===target&&source.index<at)at--;c[target].splice(Math.max(0,Math.min(at,c[target].length)),0,item);render();if(libraryEligible)store([c]);
 });
 $('sheet').addEventListener('dragend',()=>{dragged=null;clearDrag()});
-$('undo').onclick=()=>{const h=history.pop();if(!h)return;({c,started,libraryEligible}=h);if(!started)try{localStorage.removeItem(KEY)}catch{}$('undo').disabled=!history.length;render()};
+$('undo').onclick=()=>{const h=history.pop();if(!h)return;({c,started,libraryEligible}=h);if(!started)try{localStorage.removeItem(KEY)}catch{}$('undo').disabled=!history.length;render();if(started&&libraryEligible)store([c]);};
 function load(input){
   try{
     const t=input.trim();let next;
@@ -237,7 +247,17 @@ async function open(file){
 for(const id of ['file','file2'])$(id).onchange=e=>{open(e.target.files[0]);e.target.value=''};
 addEventListener('dragover',e=>{if(e.target.closest('#sheet'))return;e.preventDefault()});
 addEventListener('drop',e=>{if(e.target.closest('#sheet')&&!e.dataTransfer.files.length)return;e.preventDefault();const f=e.dataTransfer.files[0];if(f)open(f);else if(!e.target.closest('#sheet'))load(e.dataTransfer.getData('text'))});
-addEventListener('paste',e=>{if(e.target.isContentEditable||e.target.closest('textarea,input,[contenteditable=true]'))return;});
+addEventListener('paste',e=>{
+  if(e.target.isContentEditable||e.target.closest('[contenteditable=true]'))return;
+  if(e.target.closest('input,select,button,a'))return;
+  if(e.target.matches('textarea')&&e.target.id!=='raw'&&e.target.id!=='pasteRaw')return;
+  const text=e.clipboardData?.getData('text/plain')||'';
+  if(!text.trim())return;
+  e.preventDefault();
+  if(load(text)){
+    if(e.target.matches('textarea'))e.target.value='';
+  }else if(e.target.matches('textarea'))e.target.value=text;
+});
 
 $('pasteOpen').onclick=()=>{$('paste').showModal();$('pasteRaw').focus()};
 $('go').onclick=()=>{if(load($('raw').value))$('raw').value=''};
