@@ -101,7 +101,7 @@ function render(){
   let h=`<h1>${E('name',c.name)}</h1><p><i>${E('size',c.size)} ${E('type',c.type)}, ${E('alignment',c.alignment)}</i></p><hr>
   <div class="red"><b>${v24?'AC':'Armor Class'}</b> ${E('ac',c.ac)}${extra('armor')}${v24?' &emsp; <b>Initiative</b> <span data-init></span>':''}</div>
   <div class="red"><b>${v24?'HP':'Hit Points'}</b> ${E('hp',c.hp)}${extra('hd')}</div>${row('speed')}<hr>`;
-  h+=v24?`<table><tr><th></th><th>Score</th><th>Mod</th><th>Save</th></tr>${C.AB.map(k=>`<tr><th>${k.toUpperCase()}</th><td>${ab(k)}</td><td data-m="${k}"></td><td data-s="${k}"></td></tr>`).join('')}</table>`
+  h+=v24?`<table><tr><th></th><th></th><th>MOD</th><th>SAVE</th><th></th><th></th><th>MOD</th><th>SAVE</th></tr>${[0,1,2].map(i=>{const a=C.AB[i],b=C.AB[i+3];return `<tr><th>${a.toUpperCase()}</th><td>${ab(a)}</td><td data-m="${a}"></td><td data-s="${a}"></td><th>${b.toUpperCase()}</th><td>${ab(b)}</td><td data-m="${b}"></td><td data-s="${b}"></td></tr>`}).join('')}</table>`
     :`<table><tr>${C.AB.map(k=>`<th>${k.toUpperCase()}</th>`).join('')}</tr><tr>${C.AB.map(k=>`<td>${ab(k)} (<span data-m="${k}"></span>)</td>`).join('')}</tr></table><hr>`;
   h+=Object.keys(FIELDS).slice(v24?4:3).map(row).join('');
   h+=`<div class="red"><b>${v24?'CR':'Challenge'}</b> ${E('cr',c.cr)} (<span data-xp></span>)</div><hr>`;
