@@ -338,6 +338,61 @@ function htmlText(html, actor, ownerItem) {
   return doc.body.textContent.replace(/[ \t\u00a0]+/g," ").replace(/ ?\n ?/g,"\n").replace(/\n{2,}/g,"\n").trim();
 }
 
+export function fromFoundry(a) {
+  const s=a.system, c=blank(), items=a.items||[], at=s.attributes||{}, tr=s.traits||{}, det=s.details||{};
+  c.name=a.name; c.cr=String(det.cr??0); if(c.cr==='0.125')c.cr='1/8'; if(c.cr==='0.25')c.cr='1/4'; if(c.cr==='0.5')c.cr='1/2';
+  const P=pb(c.cr);
+  AB.forEach(k=>c.abil[k]=s.abilities?.[k]?.value??10);
+  c.size=SIZES[tr.size]||'Medium';
+  c.type=(det.type?.value||det.type?.custom||'creature')+(det.type?.subtype?` (${det.type.subtype})`:'');
+  c.alignment=(det.alignment||'unaligned').toLowerCase();
+  c.saves=AB.filter(k=>s.abilities?.[k]?.proficient).map(k=>`${cap(k)} ${sign(mod(c.abil[k])+Math.floor(P*s.abilities[k].proficient))}`).join(', ');
+  const bonus=(k)=>{const v=s.skills?.[k]||{};return mod(c.abil[v.ability||SKILLS[k][1]])+Math.floor(P*(v.value||0))};
+  c.skills=Object.keys(SKILLS).filter(k=>s.skills?.[k]?.value).map(k=>`${SKILLS[k][0]} ${sign(bonus(k))}`).join(', ');
+
+  const worn=items.filter(i=>i.type==='equipment'&&i.system.equipped&&['light','medium','heavy','shield','natural'].includes(i.system.type?.value));
+  const body=worn.find(i=>i.system.type.value!=='shield'), shield=worn.find(i=>i.system.type.value==='shield');
+  const dex=mod(c.abil.dex), ar=body?.system.armor;
+  let ac=10+dex;
+  if(ar) ac=ar.value+(body.system.type.value==='heavy'?0:body.system.type.value==='medium'?Math.min(dex,2):dex);
+  if(shield) ac+=shield.system.armor?.value??2;
+  c.ac=at.ac?.override||at.ac?.flat||ac;
+  c.armor=worn.map(i=>i.name.toLowerCase()).join(', ');
+  c.hp=at.hp?.max??at.hp?.value??0; c.hd=at.hp?.formula||'';
+
+  const mv=at.movement||{}, sp=mv.speeds||mv;
+  c.speed=[`${Number(sp.walk)||0} ft.`,...['burrow','climb','fly','swim'].filter(k=>Number(sp[k])).map(k=>`${k} ${sp[k]} ft.`)].join(', ')+(mv.hover?' (hover)':'');
+  const sn=at.senses||tr.senses||{}, rg=sn.ranges||sn;
+  const passive=10+bonus('prc')+(Number(s.skills?.prc?.bonuses?.passive)||0);
+  c.senses=[...['blindsight','darkvision','tremorsense','truesight'].filter(k=>Number(rg[k])).map(k=>`${k} ${rg[k]} ft.`),
+    String(sn.special||'').replace(/,?\s*passive Perception \d+/i,''),`passive Perception ${passive}`].filter(Boolean).join(', ');
+  const list=(t,f=x=>x)=>[...(t?.value||[]).map(f),t?.custom].filter(Boolean).join(', ');
+  c.vuln=list(tr.dv); c.resist=list(tr.dr); c.immune=list(tr.di); c.cimmune=list(tr.ci); c.languages=list(tr.languages,cap);
+
+  const own=items.filter(i=>!i.flags?.dnd5e?.cachedFor);
+  own.filter(i=>['feat','weapon'].includes(i.type)).forEach(i=>{
+    const y=i.system, act=Object.values(y.activities||{})[0]?.activation?.type||y.activation?.type;
+    const sec={action:'actions',bonus:'bonus',reaction:'reactions',legendary:'legendary',lair:'lair',regional:'regional',trait:'traits',feature:'features'}[act]||(i.type==='weapon'?'actions':'traits');
+    const r=y.uses?.recovery?.[0]; let name=i.name;
+    if(r?.period==='recharge') name+=` (Recharge ${r.formula<6?r.formula+'–6':6})`;
+    else if(r?.period==='day'&&y.uses.max) name+=` (${y.uses.max}/Day)`;
+    const text=htmlText(y.description?.value,a,i).replace(new RegExp(`^${i.name.replace(/\W/g,'\\$&')}\\.\\s*`),'');
+    c[sec][/^multiattack/i.test(name)?'unshift':'push']({name,text});
+  });
+  const spells=items.filter(i=>i.type==='spell');
+  if(spells.length&&!own.some(i=>/spellcasting/i.test(i.name))){
+    const by={}; spells.forEach(i=>(by[i.system.level||0]??=[]).push(i.name.toLowerCase()));
+    c.traits.push({name:'Spellcasting',text:Object.entries(by).map(([l,n])=>`${+l?'Level '+l:'Cantrips'}: ${n.join(', ')}`).join('\n')});
+    c.warnings.push('Spellcasting was generated from the spell list. Add the spell save DC and attack bonus.');
+  }
+  c.notes=htmlText(det.biography?.value,a);
+  const gear=own.filter(i=>['equipment','consumable','loot'].includes(i.type)&&!worn.includes(i)).map(i=>i.name);
+  if(gear.length) c.warnings.push(`Magic item bonuses are not applied to AC or saves. Check: ${gear.join(', ')}.`);
+  const unresolved=[...JSON.stringify(c).matchAll(/\[\[[^\]]+\]\]|&(?:amp;)?Reference\[[^\]]+\]|@(?:UUID|Item|item)\[[^\]]+\]/g)].map(m=>m[0]);
+  if(unresolved.length)c.warnings.push("Unresolved Foundry enrichers: "+[...new Set(unresolved)].slice(0,8).join("; ")+(unresolved.length>8?"…":""));
+  return c;
+}
+
 /* ---------- 5eTools JSON ---------- */
 const tags = s => String(s).replace(/\{@h\}/g,'Hit: ').replace(/\{@atkr? ([^}]+)\}/g,(m,t)=>`${t.includes('m')?'Melee':''}${/m.*r/.test(t)?' or ':''}${t.includes('r')?'Ranged':''} ${t.includes('s')?'Spell':'Weapon'} Attack:`)
   .replace(/\{@hit ([^}|]+)[^}]*\}/g,(m,n)=>sign(+n)).replace(/\{@dc ([^}|]+)[^}]*\}/g,'DC $1').replace(/\{@recharge ?(\d?)\}/g,(m,n)=>`(Recharge ${n?n+'–6':'6'})`)
