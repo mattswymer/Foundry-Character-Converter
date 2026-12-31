@@ -193,7 +193,7 @@ test("item, reference, language, and roll enrichers become readable text", () =>
     "Charmed, Difficult Terrain, Deep Speech"
   );
   assert.equal(resolveEnrichers("[[/attack +5]]", actor, null), "+5");
-  assert.equal(resolveEnrichers("[[/attack formula=\"@prof + 1\"]] ", actor, null), "+5");
+  assert.equal(resolveEnrichers("[[/attack formula=\"@prof + 1\"]]", actor, null).trim(), "+5");
 });
 
 test("spellcasting enricher groups slot, innate, and linked activity spells", () => {
