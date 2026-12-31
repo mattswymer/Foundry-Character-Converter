@@ -63,6 +63,9 @@ const itemAbility=(item,activity,actor)=>{
 };
 const resolvePath=(path,actor,item,activity)=>{
   const p=String(path||"").replace(/^@/,"").split(".");
+  if(p[0]==="name")return actor?.name;
+  if(p[0]==="prof")return actorProf(actor);
+  if(p[0]==="mod")return abilityMod(actor,itemAbility(item,activity,actor));
   let value;
   if(p[0]==="item"){value=item;p.shift();if(p[0]==="system")p.shift();}
   else if(p[0]==="activity"){value=activity;p.shift();}
@@ -71,13 +74,16 @@ const resolvePath=(path,actor,item,activity)=>{
   else if(p[0]==="details"){value=actor?.system?.details;p.shift();}
   else if(p[0]==="traits"){value=actor?.system?.traits;p.shift();}
   else if(p[0]==="skills"){value=actor?.system?.skills;p.shift();}
-  else if(p[0]==="name")return actor?.name;
-  else if(p[0]==="prof")return actorProf(actor);
   else value=actor?.system;
+  if(p[0]&&ABILITY_NAMES[p[0]]&&p.length>1){
+    const ability=p[0].slice(0,3),tail=p[1];
+    if(tail==="mod")return abilityMod(actor,ability);
+    if(tail==="dc")return actorDc(actor,ability);
+    if(tail==="save")return abilityMod(actor,ability)+Number(actorProf(actor)*Number(actor?.system?.abilities?.[ability]?.proficient||0));
+  }
+  if(p[0]==="type"&&p[1]==="config"&&p[2]==="label")return actor?.system?.details?.type?.custom||actor?.system?.details?.type?.value;
   for(const key of p){
     if(value==null)return undefined;
-    if(key==="mod"&&value.value!==undefined){value=mod(Number(value.value));continue;}
-    if(key==="dc"&&value.value!==undefined&&value.proficient!==undefined){value=8+actorProf(actor)+mod(Number(value.value));continue;}
     value=value[key];
   }
   return value;
@@ -106,11 +112,11 @@ const activityDamageParts=(item,activity,actor)=>{
       p.formula||[p.number!=null&&p.denomination!=null?p.number+"d"+p.denomination:"",p.bonus].filter(Boolean).join(" + ");
     if(formula)parts.push({formula,types:p.types||[],ability:false});
   }
-  if(!parts.length&&activity?.damage?.includeBase&&item?.system?.damage?.base){
+  if(activity?.damage?.includeBase&&item?.system?.damage?.base){
     const b=item.system.damage.base;
     let formula=b.custom?.enabled&&b.custom.formula?b.custom.formula:
       [b.number!=null&&b.denomination!=null?b.number+"d"+b.denomination:"",b.bonus].filter(Boolean).join(" + ");
-    if(formula)parts.push({formula,types:b.types||[],ability:item.type==="weapon"});
+    if(formula)parts.unshift({formula,types:b.types||[],ability:item.type==="weapon"});
   }
   if(!parts.length&&item?.type==="weapon"&&item.system?.damage?.base){
     const b=item.system.damage.base;
@@ -142,7 +148,7 @@ const enrichDamage=(cmd,raw,actor,item)=>{
     const customAverage=Number(named.average);
     const av=avg?(Number.isFinite(customAverage)&&named.average!==""?customAverage:average(formula)):null;
     const types=(p.types||[]).flatMap(t=>String(t).split(/[\/|]/)).filter(Boolean);
-    const type=types.map(t=>REF_NAMES[t]||t).join(" or ");
+    const type=types.map(t=>(REF_NAMES[t]||t).toLowerCase()).join(" or ");
     rendered.push((av!==null&&av!==undefined?av+" ("+formula+")":formula)+(type?" "+type:""));
   }
   const fmt=named.format|| (rest.includes("extended")?"extended":rest.includes("long")?"long":"short");
@@ -173,9 +179,11 @@ const enrichAttack=(raw,actor,item)=>{
   if(fmt!=="extended")return fmt==="long"?fmtBonus(bonus)+" to hit":fmtBonus(bonus);
   const kind=(mode==="ranged"?"Ranged":"Melee")+" "+(classification==="spell"?"Spell":"Weapon")+" Attack: ";
   let details=fmtBonus(bonus)+" to hit";
-  if(ranged&&range)details+=", range "+range+" "+unit+(item?.system?.range?.long?" ("+item.system.range.long+" "+unit+")":"");
+  if(ranged&&range)details+=", range "+range+(item?.system?.range?.long?"/"+item.system.range.long:"")+" "+unit;
   else if(reach)details+=", reach "+reach+" "+unit;
-  return kind+details+", "+target;
+  const count=activity?.target?.affects?.count||"1";
+  const targetText=activity?.target?.affects?.special||((count==="1"||count===1)?"one target":count+" targets");
+  return kind+details+", "+targetText;
 };
 const enrichCheckSave=(cmd,raw,actor,item)=>{
   const {named,rest}=tokenizeOptions(raw),activity=getActivity(item,cmd,named);
@@ -185,7 +193,8 @@ const enrichCheckSave=(cmd,raw,actor,item)=>{
   let skills=String(named.skill||"").split("/").filter(Boolean);
   if(!skills.length)skills=rest.map(x=>x.toLowerCase()).filter(x=>SKILL_NAMES[x]||Object.values(SKILL_NAMES).some(v=>v[0].toLowerCase()===x));
   const dcRaw=named.dc||rest.find(x=>/^\d+$/.test(x));
-  const dc=dcRaw?resolveFormula(dcRaw,actor,item,activity):activity?.save?.dc?.formula||activity?.check?.dc?.formula||null;
+  const resolvedDc=dcRaw?resolveFormula(dcRaw,actor,item,activity):null;
+  const dc=resolvedDc??activity?.save?.dc?.formula??activity?.check?.dc?.formula??null;
   if(cmd==="save"||cmd==="concentration"){
     if(!ability&&cmd==="concentration")ability=actor?.system?.attributes?.concentration?.ability||"con";
     if(!ability)return null;
@@ -235,7 +244,8 @@ const spellcastingText=actor=>{
     for(const [level,names] of [...groups].sort((x,y)=>x[0]-y[0])){
       let slot="";
       if(level>0){const slots=actor.system?.spells?.["spell"+level];if(slots?.max)slot=" ("+(slots.value??slots.max)+"/"+slots.max+" slots)";}
-      lines.push((level===0?"Cantrips (at will)":level+"th level"+slot)+": "+names.join(", "));
+      const ordinal=level===1?"1st":level===2?"2nd":level===3?"3rd":level+"th";
+      lines.push((level===0?"Cantrips (at will)":ordinal+" level"+slot)+": "+names.join(", "));
     }
     for(const [freq,names] of limited)lines.push(freq+": "+names.join(", "));
     blocks.push(lines.join("\n"));
