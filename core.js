@@ -156,8 +156,15 @@ export function fromText(raw) {
   const ac=String(c.ac).match(/(\d+)\s*(?:\((.*)\))?/); c.ac=+ac?.[1]||10; c.armor=ac?.[2]||'';
   const hp=String(c.hp).match(/(\d+)\s*(?:\((.*)\))?/); c.hp=+hp?.[1]||0; c.hd=hp?.[2]||'';
   c.cr=String(c.cr).match(/[\d/]+/)?.[0]||'0';
-  const sc=[...text.matchAll(/\b(\d{1,2}) *\( *[+\-−–]\d+ *\)/g)];
-  AB.forEach((k,i)=>{const v=sc.length>=6?sc[i][1]:text.match(new RegExp(`\\b${k} +(\\d+)`,'i'))?.[1]; if(v)c.abil[k]=+v; else c.warnings.push(`${k.toUpperCase()} score not found.`)});
+  // D&D Beyond 2025 uses labeled rows: STR 10 +0 +0 (score, modifier, save).
+  // Match by ability name so the two Mod/Save column groups don't shift the scores.
+  const abilityRows = [...text.matchAll(/(?:^|\\n)\\s*(STR|DEX|CON|INT|WIS|CHA)\\s+(\\d{1,2})\\s+[+\\-−–]\\d+\\s+[+\\-−–]\\d+(?=\\s*(?:\\n|$))/gim)];
+  const abilityMap = Object.fromEntries(abilityRows.map(m=>[m[1].toLowerCase(),m[2]]));
+  const sc=[...text.matchAll(/\\b(\\d{1,2}) *\\( *[+\\-−–]\\d+ *\\)/g)];
+  AB.forEach((k,i)=>{
+    const v=abilityMap[k] ?? (sc.length>=6?sc[i][1]:text.match(new RegExp(`\\\\b${k} +(\\\\d+)`,'i'))?.[1]);
+    if(v)c.abil[k]=+v; else c.warnings.push(`${k.toUpperCase()} score not found.`);
+  });
   let sec='traits',cur;
   for(const l of lines.slice(last+1)){
     const h=Object.entries(SECTIONS).find(([,t])=>t.toLowerCase()===l.toLowerCase());
