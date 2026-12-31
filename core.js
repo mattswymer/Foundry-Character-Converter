@@ -92,7 +92,7 @@ const resolvePath=(path,actor,item,activity)=>{
   if(p.join(".")==="details.type.config.label")return actor?.system?.details?.type?.custom||actor?.system?.details?.type?.value;
   if(activity&&p.join(".")==="save.dc.value"){
     const dc=activity.save?.dc||{};
-    return dc.formula|| (dc.calculation==="spellcasting"?actorDc(actor,actor?.system?.attributes?.spellcasting||"int"):dc.calculation&&ABILITY_NAMES[dc.calculation]?actorDc(actor,dc.calculation):undefined);
+    return dc.formula?(calculateFlatFormula(dc.formula)??dc.formula):(dc.calculation==="spellcasting"?actorDc(actor,actor?.system?.attributes?.spellcasting||"int"):dc.calculation&&ABILITY_NAMES[dc.calculation]?actorDc(actor,dc.calculation):undefined);
   }
   if(activity&&p.join(".")==="labels.description.range"){
     const r=activity.range||{};return r.value?(r.value+" "+(r.units||"ft")):r.special||undefined;
@@ -121,6 +121,23 @@ const resolveFormula=(formula,actor,item,activity)=>{
     return String(v);
   });
   return unresolved?null:out;
+};
+const calculateFlatFormula=formula=>{
+  const input=String(formula??"").replace(/\s+/g,"");
+  if(!input||!/^[\d.+\-*/()]+$/.test(input))return null;
+  const tokens=input.match(/\d+(?:\.\d+)?|[()+\-*/]/g)||[];
+  if(tokens.join("")!==input)return null;
+  let i=0;
+  const primary=()=>{
+    const token=tokens[i++];
+    if(token==="+")return primary();
+    if(token==="-")return -primary();
+    if(token==="("){const value=expression();if(tokens[i++]!==")")throw Error("paren");return value;}
+    const value=Number(token);if(!Number.isFinite(value))throw Error("number");return value;
+  };
+  const term=()=>{let value=primary();while(tokens[i]==="*"||tokens[i]==="/"){const op=tokens[i++],next=primary();value=op==="*"?value*next:value/next;}return value;};
+  const expression=()=>{let value=term();while(tokens[i]==="+"||tokens[i]==="-"){const op=tokens[i++],next=term();value=op==="+"?value+next:value-next;}return value;};
+  try{const value=expression();return i===tokens.length&&Number.isFinite(value)?value:null;}catch{return null;}
 };
 const tokenizeOptions=raw=>{
   const named={},rest=[];
@@ -213,11 +230,12 @@ const enrichDamage=(cmd,raw,actor,item)=>{
 const enrichAttack=(raw,actor,item)=>{
   const {named,rest}=tokenizeOptions(raw),activity=getActivity(item,"attack",named);
   let ability=itemAbility(item,activity,actor),bonus;
-  if(named.formula!==undefined)bonus=Number(resolveFormula(named.formula,actor,item,activity));
+  if(named.formula!==undefined){const value=resolveFormula(named.formula,actor,item,activity);bonus=calculateFlatFormula(value)??Number(value);}
   else if(rest.some(x=>/^[+-]?\d+$/.test(x))&&!activity)bonus=Number(rest.find(x=>/^[+-]?\d+$/.test(x)));
   else if(activity){
     const flat=activity.attack?.flat,explicit=activity.attack?.bonus;
-    bonus=flat?Number(explicit||0):abilityMod(actor,ability)+actorProf(actor)+Number(resolveFormula(explicit||"0",actor,item,activity)||0);
+    const extra=calculateFlatFormula(resolveFormula(explicit||"0",actor,item,activity))??Number(resolveFormula(explicit||"0",actor,item,activity)||0);
+    bonus=flat?Number(explicit||0):abilityMod(actor,ability)+actorProf(actor)+extra;
   } else if(item?.type==="weapon")bonus=abilityMod(actor,ability)+actorProf(actor);
   else return null;
   if(!Number.isFinite(bonus))return null;
