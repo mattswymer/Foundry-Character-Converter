@@ -32,7 +32,12 @@ const DAMAGE_TYPES=["acid","bludgeoning","cold","fire","force","lightning","necr
 const REF_NAMES={difficultterrain:"Difficult Terrain",halfcover:"Half Cover",threequarterscover:"Three-Quarters Cover",totalcover:"Total Cover",
   blinded:"Blinded",charmed:"Charmed",deafened:"Deafened",exhaustion:"Exhaustion",frightened:"Frightened",grappled:"Grappled",incapacitated:"Incapacitated",invisible:"Invisible",paralyzed:"Paralyzed",petrified:"Petrified",poisoned:"Poisoned",prone:"Prone",restrained:"Restrained",stunned:"Stunned",unconscious:"Unconscious",
   acid:"Acid",bludgeoning:"Bludgeoning",cold:"Cold",fire:"Fire",force:"Force",lightning:"Lightning",necrotic:"Necrotic",piercing:"Piercing",poison:"Poison",psychic:"Psychic",radiant:"Radiant",slashing:"Slashing",thunder:"Thunder",
-  str:"Strength",dex:"Dexterity",con:"Constitution",int:"Intelligence",wis:"Wisdom",cha:"Charisma"};
+  str:"Strength",dex:"Dexterity",con:"Constitution",int:"Intelligence",wis:"Wisdom",cha:"Charisma",
+  acr:"Acrobatics",ani:"Animal Handling",arc:"Arcana",ath:"Athletics",dec:"Deception",his:"History",ins:"Insight",itm:"Intimidation",inv:"Investigation",med:"Medicine",nat:"Nature",prc:"Perception",prf:"Performance",per:"Persuasion",rel:"Religion",slt:"Sleight of Hand",ste:"Stealth",sur:"Survival",
+  aberration:"Aberration",beast:"Beast",celestial:"Celestial",construct:"Construct",dragon:"Dragon",elemental:"Elemental",fey:"Fey",fiend:"Fiend",giant:"Giant",humanoid:"Humanoid",monstrosity:"Monstrosity",ooze:"Ooze",plant:"Plant",undead:"Undead",
+  cone:"Cone",cube:"Cube",sphere:"Sphere",square:"Square",line:"Line",concentration:"Concentration",material:"Material",ritual:"Ritual",somatic:"Somatic",verbal:"Verbal",vocal:"Verbal",
+  abj:"Abjuration",abjuration:"Abjuration",conj:"Conjuration",conjuration:"Conjuration",div:"Divination",divination:"Divination",enc:"Enchantment",enchantment:"Enchantment",evo:"Evocation",evocation:"Evocation",ill:"Illusion",illusion:"Illusion",nec:"Necromancy",necromancy:"Necromancy",trs:"Transmutation",transmutation:"Transmutation",
+  healing:"Healing",temphp:"Temporary Hit Points",temp:"Temporary Hit Points"};
 const ABILITY_NAMES={str:"Strength",strength:"Strength",dex:"Dexterity",dexterity:"Dexterity",con:"Constitution",constitution:"Constitution",int:"Intelligence",intelligence:"Intelligence",wis:"Wisdom",wisdom:"Wisdom",cha:"Charisma",charisma:"Charisma"};
 const SKILL_NAMES={acr:["Acrobatics","dex"],ani:["Animal Handling","wis"],arc:["Arcana","int"],ath:["Athletics","str"],dec:["Deception","cha"],his:["History","int"],ins:["Insight","wis"],itm:["Intimidation","cha"],inv:["Investigation","int"],med:["Medicine","wis"],nat:["Nature","int"],prc:["Perception","wis"],prf:["Performance","cha"],per:["Persuasion","cha"],rel:["Religion","int"],slt:["Sleight of Hand","dex"],ste:["Stealth","dex"],sur:["Survival","wis"]};
 const LANGUAGE_NAMES={common:"Common",sign:"Common Sign Language",draconic:"Draconic",dwarvish:"Dwarvish",elvish:"Elvish",giant:"Giant",gnomish:"Gnomish",goblin:"Goblin",halfling:"Halfling",orc:"Orc",aarakocra:"Aarakocra",abyssal:"Abyssal",celestial:"Celestial",deep:"Deep Speech",druidic:"Druidic",gith:"Gith",gnoll:"Gnoll",infernal:"Infernal",primordial:"Primordial",aquan:"Aquan",auran:"Auran",ignan:"Ignan",terran:"Terran",sylvan:"Sylvan",cant:"Thieves' Cant",undercommon:"Undercommon"};
@@ -194,9 +199,13 @@ const enrichDamage=(cmd,raw,actor,item)=>{
   }
   const fmt=named.format|| (rest.includes("extended")?"extended":rest.includes("long")?"long":"short");
   const tail=rendered.join(" plus ");
-  if(cmd==="heal")return (fmt==="extended"?"Healing: ":"")+(tail+(tail&&!/healing|temp/i.test(tail)?" healing":""));
-  if(fmt==="extended")return "Hit: "+tail+(tail&&!/damage$/i.test(tail)?" damage":"");
-  if(fmt==="long")return tail+(tail&&!/damage$/i.test(tail)?" damage":"");
+  if(cmd==="heal"){
+    const isTemp=parts.some(p=>(p.types||[]).some(t=>["temp","temphp"].includes(String(t).toLowerCase())))||/\btemp(?:hp)?\b/i.test(raw);
+    const value=tail.replace(/\b(?:temp|temphp)\b/gi,"temporary hit points");
+    return (fmt==="extended"?"Healing: ":"")+(value+(value&&!/healing|temporary hit points/i.test(value)?(isTemp?" temporary hit points":" healing"):""));
+  }
+  if(fmt==="extended")return "Hit: "+tail+(tail&&!/damage$|healing$|temporary hit points$/i.test(tail)?" damage":"");
+  if(fmt==="long")return tail+(tail&&!/damage$|healing$|temporary hit points$/i.test(tail)?" damage":"");
   return tail;
 };
 const enrichAttack=(raw,actor,item)=>{
@@ -232,6 +241,7 @@ const enrichCheckSave=(cmd,raw,actor,item)=>{
   const {named,rest}=tokenizeOptions(raw),activity=getActivity(item,cmd,named);
   let ability=named.ability||activity?.save?.ability?.[0]||activity?.check?.ability;
   if(!ability)ability=rest.map(x=>x.toLowerCase()).find(x=>ABILITY_NAMES[x]||ABILITY_NAMES[x.slice(0,3)]||x.includes("/")&&x.split("/").every(y=>ABILITY_NAMES[y]));
+  if(ability==="spellcasting")ability=actor?.system?.attributes?.spellcasting||"int";
   if(ability)ability=ability.toLowerCase().split("/").map(x=>x.slice(0,3)).join(" or ");
   let skills=String(named.skill||"").split("/").filter(Boolean);
   if(!skills.length)skills=rest.map(x=>x.toLowerCase()).filter(x=>SKILL_NAMES[x]||Object.values(SKILL_NAMES).some(v=>v[0].toLowerCase()===x));
