@@ -114,8 +114,8 @@ const resolvePath=(path,actor,item,activity)=>{
   }
   if(p.join(".")==="prof")return actorProf(actor);
   if(p.join(".")==="details.type.config.label")return actor?.system?.details?.type?.custom||actor?.system?.details?.type?.value;
-  if(activity&&p.join(".")==="save.dc.value"){
-    const dc=activity.save?.dc||{};
+  if(activity&&["save.dc.value","check.dc.value"].includes(p.join("."))){
+    const dc=activity.save?.dc||activity.check?.dc||{};
     return dc.formula?(calculateFlatFormula(dc.formula)??dc.formula):(dc.calculation==="spellcasting"?actorDc(actor,actor?.system?.attributes?.spellcasting||"int"):dc.calculation&&ABILITY_NAMES[dc.calculation]?actorDc(actor,dc.calculation):undefined);
   }
   if(activity&&p.join(".")==="labels.description.range"){
@@ -326,8 +326,9 @@ const enrichCheckSave=(cmd,raw,actor,item)=>{
   const resolvedDc=dcRaw?resolveFormula(dcRaw,actor,item,activity):null;
   let dc=resolvedDc??activity?.save?.dc?.formula??activity?.check?.dc?.formula??null;
   if(dc!==null&&dc!=="")dc=calculateFlatFormula(dc)??dc;
-  if((dc===null||dc==="")&&activity?.save?.dc?.calculation==="spellcasting")dc=actorDc(actor,actor?.system?.attributes?.spellcasting||"int");
-  if((dc===null||dc==="")&&activity?.save?.dc?.calculation&&ABILITY_NAMES[activity.save.dc.calculation])dc=actorDc(actor,activity.save.dc.calculation);
+  const activityDcData=activity?.save?.dc||activity?.check?.dc;
+  if((dc===null||dc==="")&&activityDcData?.calculation==="spellcasting")dc=actorDc(actor,actor?.system?.attributes?.spellcasting||"int");
+  if((dc===null||dc==="")&&activityDcData?.calculation&&ABILITY_NAMES[activityDcData.calculation])dc=actorDc(actor,activityDcData.calculation);
   if(cmd==="save"||cmd==="concentration"){
     if(!ability&&cmd==="concentration")ability=actor?.system?.attributes?.concentration?.ability||"con";
     if(!ability)return null;
