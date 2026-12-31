@@ -247,7 +247,7 @@ const enrichDamage=(cmd,raw,actor,item)=>{
   for(const p of parts){
     let formula=resolveFormula(p.formula,actor,item,activity);if(formula===null)return null;
     const abilityBonus=abilityMod(actor,attackAbility);
-    if(p.ability&&activity?.damage?.includeBase!==false&&abilityBonus!==0&&!/@mod|@abilities\.[^.]+\.mod/.test(p.formula))formula=[formula,fmtBonus(abilityBonus)].join(" ");
+    if(p.ability&&activity?.damage?.includeBase!==false&&abilityBonus!==0&&!/@mod|@abilities\.[^.]+\.mod/.test(p.formula))formula=[formula,fmtBonus(abilityBonus)].join(" ");\n    formula=formula.replace(/\+\s*\+\s*/g,"+ ");
     formula=formula.replace(/\s+/g," ").trim()
       .replace(/\+\s*-\s*(\d+(?:\.\d+)?)/g," - $1")
       .replace(/-\s*-\s*(\d+(?:\.\d+)?)/g," + $1")
@@ -504,7 +504,7 @@ export function resolveEnrichers(html, actor, ownerItem) {
     }
     return m;
   });
-  out=out.replace(/\[\[([^\]/][^\]]*)\]\]/g,(m,formula)=>{
+  out=out.replace(/\[\[(?!language\b)([^\]/][^\]]*)\]\]/gi,(m,formula)=>{
     const resolved=resolveFormula(formula,actor,ownerItem,null);
     if(resolved===null)return m;
     const value=calculateFlatFormula(resolved);
