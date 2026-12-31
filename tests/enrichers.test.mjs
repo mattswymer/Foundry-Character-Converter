@@ -187,6 +187,48 @@ test("weapon damage uses the correct ability modifier", () => {
     "Ranged Weapon Attack: +7 to hit, range 5 ft, one target"
   );
 });
+
+test("combined melee-or-ranged attacks and multiple damage parts resolve", () => {
+  const arcaneBurst = {
+    _id: "arcane-burst", name: "Arcane Burst", type: "feat",
+    system: {
+      range: { reach: 5, value: 150, units: "ft" },
+      activities: {
+        burst: {
+          _id: "burst", type: "attack",
+          attack: { ability: "spellcasting", bonus: 1, type: { value: "melee", classification: "spell" } },
+          target: { affects: { count: "1" } },
+          damage: { includeBase: false, parts: [{ formula: "4d10 + 5", types: ["force"] }] }
+        }
+      },
+      description: { value: "[[/attack extended rules=2024]]. [[/damage extended average]]" }
+    }
+  };
+  assert.equal(resolveEnrichers(arcaneBurst.system.description.value, actor, arcaneBurst),
+    "Melee or Ranged Spell Attack Roll: +10, reach 5 ft or range 150 ft. Hit: 27 (4d10 + 5) force damage");
+
+  const longbow = {
+    _id: "longbow", name: "Longbow", type: "weapon",
+    system: {
+      type: { value: "martialR" },
+      range: { value: 150, long: 600, reach: 5, units: "ft" },
+      damage: { base: { number: 1, denomination: 8, types: ["piercing"] } },
+      activities: {
+        shot: {
+          _id: "shot", type: "attack",
+          attack: { ability: "dex", type: { value: "ranged", classification: "weapon" } },
+          range: { value: 150, units: "ft" },
+          target: { affects: { count: "1" } },
+          damage: { includeBase: true, parts: [{ formula: "3d8", types: ["poison"] }] }
+        }
+      },
+      description: { value: "[[/attack extended]]. [[/damage extended average]]" }
+    }
+  };
+  assert.equal(resolveEnrichers(longbow.system.description.value, actor, longbow),
+    "Ranged Weapon Attack: +7 to hit, range 150/600 ft, one target. Hit: 7 (1d8 + 3) piercing plus 13 (3d8) poison damage");
+});
+
 test("healing activity enrichers become readable healing text", () => {
   assert.equal(
     resolveEnrichers(healingFeature.system.description.value, actor, healingFeature),
@@ -285,9 +327,9 @@ test("item, reference, language, and roll enrichers become readable text", () =>
 test("spellcasting enricher groups slot, innate, and linked activity spells", () => {
   const result = resolveEnrichers("[[/spellcasting]]", actor, spellcasting);
   assert.match(result, /spell save DC 17, \+9 to hit/);
-  assert.match(result, /1\/Day: Command \(1\)/);
+  assert.doesNotMatch(result, /Command \(\d+\)/);
   assert.match(result, /At Will: Charm Person/);
-  assert.match(result, /3\/Day: Command \(2\)/);
+  assert.match(result, /3\/Day: Command/);
 });
 
 test("Foundry import resolves supported enrichers and warns about unknown ones", () => {
