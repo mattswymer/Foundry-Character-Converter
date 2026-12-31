@@ -1,6 +1,6 @@
 export const AB = ['str','dex','con','int','wis','cha'];
 const FULL = {str:'Strength',dex:'Dexterity',con:'Constitution',int:'Intelligence',wis:'Wisdom',cha:'Charisma'};
-export const SECTIONS = {traits:'Traits',actions:'Actions',bonus:'Bonus Actions',reactions:'Reactions',legendary:'Legendary Actions'};
+export const SECTIONS = {traits:'Traits',features:'Features',actions:'Actions',bonus:'Bonus Actions',reactions:'Reactions',legendary:'Legendary Actions',lair:'Lair Actions',regional:'Regional Effects'};
 const SIZES = {tiny:'Tiny',sm:'Small',med:'Medium',lg:'Large',huge:'Huge',grg:'Gargantuan'};
 const SKILLS = Object.fromEntries('acr:Acrobatics:dex,ani:Animal Handling:wis,arc:Arcana:int,ath:Athletics:str,dec:Deception:cha,his:History:int,ins:Insight:wis,itm:Intimidation:cha,inv:Investigation:int,med:Medicine:wis,nat:Nature:int,prc:Perception:wis,prf:Performance:cha,per:Persuasion:cha,rel:Religion:int,slt:Sleight of Hand:dex,ste:Stealth:dex,sur:Survival:wis'.split(',').map(s=>{const [k,n,a]=s.split(':');return [k,[n,a]]}));
 const XP = [200,450,700,1100,1800,2300,2900,3900,5000,5900,7200,8400,10000,11500,13000,15000,18000,20000,22000,25000,33000,41000,50000,62000,75000,90000,105000,120000,135000,155000];
@@ -14,7 +14,7 @@ const cap = s => String(s||'').replace(/^\w/,c=>c.toUpperCase());
 
 export const blank = () => ({name:'New Creature',size:'Medium',type:'humanoid',alignment:'unaligned',ac:10,armor:'',hp:4,hd:'1d8',speed:'30 ft.',
   abil:Object.fromEntries(AB.map(k=>[k,10])),saves:'',skills:'',vuln:'',resist:'',immune:'',cimmune:'',senses:'passive Perception 10',languages:'',cr:'0',
-  traits:[],actions:[],bonus:[],reactions:[],legendary:[],notes:'',warnings:[]});
+  traits:[],features:[],actions:[],bonus:[],reactions:[],legendary:[],lair:[],regional:[],notes:'',warnings:[]});
 
 /* ---------- Foundry ---------- */
 const average = f => Math.floor((f.replace(/\s/g,'').match(/[+-]?[^+-]+/g)||[]).reduce((sum,t)=>{
@@ -126,7 +126,7 @@ export function from5e(j) {
   c.vuln=words(m.vulnerable); c.resist=words(m.resist); c.immune=words(m.immune); c.cimmune=words(m.conditionImmune);
   c.senses=[...(m.senses||[]),`passive Perception ${m.passive??10+mod(c.abil.wis)}`].join(', ');
   c.languages=(m.languages||[]).join(', '); c.cr=String(m.cr?.cr??m.cr??0);
-  [['trait','traits'],['action','actions'],['bonus','bonus'],['reaction','reactions'],['legendary','legendary']].forEach(([from,to])=>
+  [['trait','traits'],['feature','features'],['action','actions'],['bonus','bonus'],['reaction','reactions'],['legendary','legendary'],['lair','lair'],['regional','regional']].forEach(([from,to])=>
     c[to]=(m[from]||[]).map(e=>({name:tags(e.name||''),text:(e.entries||[]).map(flat).join('\n')})));
   (m.spellcasting||[]).forEach(sc=>{
     const lines=[...(sc.headerEntries||[]).map(flat)];
@@ -212,7 +212,7 @@ export function to5e(c) {
     ac:[c.armor?{ac:c.ac,from:[c.armor]}:c.ac],hp:{average:c.hp,formula:c.hd},speed:speeds(c.speed),...c.abil,save:bonuses(c.saves),skill:bonuses(c.skills),
     passive:+c.senses.match(/passive Perception (\d+)/i)?.[1]||10,senses:split(c.senses).filter(x=>!x.startsWith('passive')),languages:c.languages?c.languages.split(', '):[],cr:c.cr};
   [['vulnerable',c.vuln],['resist',c.resist],['immune',c.immune],['conditionImmune',c.cimmune]].forEach(([k,v])=>{if(v)m[k]=split(v)});
-  [['trait','traits'],['action','actions'],['bonus','bonus'],['reaction','reactions'],['legendary','legendary']].forEach(([k,f])=>{if(c[f].length)m[k]=c[f].map(e=>({name:e.name,entries:e.text.split('\n')}))});
+  [['trait','traits'],['feature','features'],['action','actions'],['bonus','bonus'],['reaction','reactions'],['legendary','legendary'],['lair','lair'],['regional','regional']].forEach(([k,f])=>{if(c[f].length)m[k]=c[f].map(e=>({name:e.name,entries:e.text.split('\n')}))});
   return {_meta:{sources:[{json:'Homebrew',abbreviation:'HB',full:'Homebrew'}]},monster:[m]};
 }
 
