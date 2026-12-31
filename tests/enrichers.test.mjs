@@ -473,3 +473,34 @@ test("legendary action intro survives Foundry and 5eTools round-trips", () => {
   assert.match(toText(source), /Ancient Wyrm can take 2 legendary actions/);
   assert.match(toMarkdown(source), /Ancient Wyrm can take 2 legendary actions/);
 });
+
+test("Homebrewery monster statblocks import as text instead of JSON", () => {
+  const source = String.raw`{{monster,frame
+## Devouring Nougat Sphinx of the Sock Drawer
+*Stupidly vast annoyance, unoriginal neutral*
+___
+**Armor Class** :: 16 (chain mail, shield)
+**Hit Points**  :: 140 (1d4 + 5)
+**Speed**       :: 18 ft.
+___
+|  STR  |  DEX  |  CON  |  INT  |  WIS  |  CHA  |
+|:-----:|:-----:|:-----:|:-----:|:-----:|:-----:|
+|6 (-2)|17 (+4)|14 (+2)|15 (+3)|18 (+4)|6 (-2)|
+___
+**Condition Immunities** :: weak-kneed, drunk, groovy
+**Senses** :: darkvision 60 ft., passive Perception 10
+**Languages** :: Gibberish
+**Challenge** :: 8 (7154 XP)
+___
+***Fowl Appearance.*** While motionless, it looks like a chicken.
+### Actions
+***Bulldog Rake.*** *Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 5 (1d6 + 2)
+}}`;
+  const creature = fromText(source);
+  assert.equal(creature.name, "Devouring Nougat Sphinx of the Sock Drawer");
+  assert.equal(creature.ac, 16);
+  assert.equal(creature.hp, 140);
+  assert.equal(creature.cr, "8");
+  assert.equal(creature.traits[0].name, "Fowl Appearance");
+  assert.equal(creature.actions[0].name, "Bulldog Rake");
+});
