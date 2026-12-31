@@ -247,7 +247,8 @@ const enrichDamage=(cmd,raw,actor,item)=>{
   for(const p of parts){
     let formula=resolveFormula(p.formula,actor,item,activity);if(formula===null)return null;
     const abilityBonus=abilityMod(actor,attackAbility);
-    if(p.ability&&activity?.damage?.includeBase!==false&&abilityBonus!==0&&!/@mod|@abilities\.[^.]+\.mod/.test(p.formula))formula=[formula,fmtBonus(abilityBonus)].join(" ");\n    formula=formula.replace(/\+\s*\+\s*/g,"+ ");
+    if(p.ability&&activity?.damage?.includeBase!==false&&abilityBonus!==0&&!/@mod|@abilities\.[^.]+\.mod/.test(p.formula))formula=[formula,fmtBonus(abilityBonus)].join(" ");
+    formula=formula.replace(/\+\s*\+\s*/g,"+ ");
     formula=formula.replace(/\s+/g," ").trim()
       .replace(/\+\s*-\s*(\d+(?:\.\d+)?)/g," - $1")
       .replace(/-\s*-\s*(\d+(?:\.\d+)?)/g," + $1")
