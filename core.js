@@ -303,7 +303,7 @@ const enrichAttack=(raw,actor,item)=>{
   const reachText=reach!=null?"reach "+reach+" "+unit:"";
   const distance=bothModes?[reachText,rangeText].filter(Boolean).join(" or "):ranged?rangeText:reachText;
   if(rules==="2024"){
-    const kind=(bothModes?"Melee or Ranged":ranged?"Ranged":"Melee")+(classification==="spell"?" Spell":"")+" Attack Roll: ";
+    const kind=(bothModes?"Melee or Ranged":ranged?"Ranged":"Melee")+" Attack Roll: ";
     return kind+fmtBonus(bonus)+(distance?", "+distance:"");
   }
   const kind=(bothModes?"Melee or Ranged":ranged?"Ranged":"Melee")+" "+(classification==="spell"?"Spell":"Weapon")+" Attack: ";
