@@ -161,22 +161,22 @@ actor.items.push(shortbow, mace, shortsword, healingFeature, taunt, mantle, cach
 test("weapon activity enrichers calculate attack, range, and base damage", () => {
   assert.equal(
     resolveEnrichers(shortbow.system.description.value, actor, shortbow),
-    "Ranged Weapon Attack: +7 to hit, range 80/320 ft, one target. Hit: 1d6 + 3 piercing damage."
+    "Ranged Weapon Attack: +7 to hit, range 80/320 ft, one target. Hit: 6 (1d6 + 3) piercing damage."
   );
 });
 
 test("weapon damage uses the correct ability modifier", () => {
   assert.equal(
     resolveEnrichers(mace.system.description.value, actor, mace),
-    "Melee Weapon Attack: +3 to hit, reach 5 ft, one target. Hit: 2d6 - 1 bludgeoning damage."
+    "Melee Weapon Attack: +3 to hit, reach 5 ft, one target. Hit: 6 (2d6 - 1) bludgeoning damage."
   );
   assert.equal(
     resolveEnrichers(shortsword.system.description.value, actor, shortsword),
-    "Melee Weapon Attack: +7 to hit, reach 5 ft, one target. Hit: 1d6 + 3 piercing damage."
+    "Melee Weapon Attack: +7 to hit, reach 5 ft, one target. Hit: 6 (1d6 + 3) piercing damage."
   );
   assert.equal(
     resolveEnrichers("[[/damage twoHanded extended]]", actor, mace),
-    "Hit: 2d8 - 1 bludgeoning damage"
+    "Hit: 8 (2d8 - 1) bludgeoning damage"
   );
   assert.equal(
     resolveEnrichers("[[/attack extended rules=2024]]", actor, shortbow),
@@ -232,7 +232,7 @@ test("combined melee-or-ranged attacks and multiple damage parts resolve", () =>
 test("healing activity enrichers become readable healing text", () => {
   assert.equal(
     resolveEnrichers(healingFeature.system.description.value, actor, healingFeature),
-    "Healing: 2d8 healing"
+    "Healing: 9 (2d8) healing"
   );
 });
 
@@ -335,7 +335,36 @@ test("spellcasting enricher groups slot, innate, and linked activity spells", ()
 test("Foundry import resolves supported enrichers and warns about unknown ones", () => {
   const creature = fromFoundry(actor);
   assert.equal(creature.actions.find(x => x.name === "Shortbow").text,
-    "Ranged Weapon Attack: +7 to hit, range 80/320 ft, one target. Hit: 1d6 + 3 piercing damage.");
+    "Ranged Weapon Attack: +7 to hit, range 80/320 ft, one target. Hit: 6 (1d6 + 3) piercing damage.");
   assert.match(creature.traits.find(x => x.name === "Spellcasting").text, /spell save DC 17/);
   assert.ok(creature.warnings.some(w => w.includes("[[/not-a-real-enricher]]")));
+});
+
+test("default damage output includes average values and inline roll formulas resolve", () => {
+  const favian = {
+    ...actor,
+    name: "Favian",
+    system: {
+      ...actor.system,
+      details: { ...actor.system.details, cr: 5 },
+      abilities: { ...actor.system.abilities, cha: { value: 16, mod: null, proficient: 0 } }
+    }
+  };
+  assert.equal(resolveEnrichers("[[5*@details.cr]]", favian, null), "25");
+  assert.equal(resolveEnrichers("For 1 minute, Favian adds +[[@abilities.cha.mod]] to attack rolls.", favian, null),
+    "For 1 minute, Favian adds +3 to attack rolls.");
+  const weapon = {
+    _id: "favian-weapon", name: "Weapon", type: "weapon",
+    system: {
+      type: { value: "simpleM" }, range: { reach: 5, units: "ft" },
+      damage: { base: { number: 2, denomination: 8, bonus: "+2", types: ["piercing"] } },
+      activities: { attack: { _id: "attack", type: "attack",
+        attack: { ability: "str", type: { value: "melee", classification: "weapon" } },
+        range: { value: 5, units: "ft" }, target: { affects: { count: "1" } },
+        damage: { includeBase: true, parts: [] } } },
+      description: { value: "[[/attack extended]]. [[/damage extended]]" }
+    }
+  };
+  favian.items = [weapon];
+  assert.match(resolveEnrichers(weapon.system.description.value, favian, weapon), /Hit: 11 \(2d8 \+ 2\) piercing damage/);
 });
