@@ -68,7 +68,7 @@ const mace = {
   system: {
     type: { value: "simpleM" }, properties: [],
     range: { reach: 5, units: "ft" },
-    damage: { base: { number: 2, denomination: 6, bonus: "", types: ["bludgeoning"] } },
+    damage: { base: { number: 2, denomination: 6, bonus: "", types: ["bludgeoning"] }, versatile: { number: 2, denomination: 8, bonus: "", types: ["bludgeoning"] } },
     activities: {
       attack: {
         _id: "attack", type: "attack",
@@ -114,7 +114,7 @@ const taunt = {
   system: {
     type: { value: "monster" },
     activities: {
-      save: { _id: "save", type: "save", save: { ability: ["cha"], dc: { formula: "18" } }, range: { value: "30", units: "ft" } }
+      save: { _id: "save", type: "save", save: { ability: ["cha"], dc: { formula: "18" } }, range: { value: "30", units: "ft" }, target: { affects: { count: "1", type: "creature" }, template: { size: "10", type: "sphere", units: "ft" } } }
     },
     description: {
       value: "[[lookup @name]] requires a [[/save cha dc=@abilities.cha.dc format=long]]."
@@ -174,6 +174,14 @@ test("weapon damage uses the correct ability modifier", () => {
     resolveEnrichers(shortsword.system.description.value, actor, shortsword),
     "Melee Weapon Attack: +7 to hit, reach 5 ft, one target. Hit: 1d6 + 3 piercing damage."
   );
+  assert.equal(
+    resolveEnrichers("[[/damage twoHanded extended]]", actor, mace),
+    "Hit: 2d8 - 1 bludgeoning damage"
+  );
+  assert.equal(
+    resolveEnrichers("[[/attack extended rules=2024]]", actor, shortbow),
+    "Ranged Attack Roll: +7, range 80/320 ft"
+  );
 });
 test("healing activity enrichers become readable healing text", () => {
   assert.equal(
@@ -208,7 +216,19 @@ test("save and activity lookup enrichers use exported actor data", () => {
   );
   assert.equal(
     resolveEnrichers("[[lookup @labels.description.range activity=save]]", actor, taunt),
-    "30 ft"
+    "30 feet"
+  );
+  assert.equal(
+    resolveEnrichers("[[lookup @labels.description.affects activity=save]]", actor, taunt),
+    "each creature"
+  );
+  assert.equal(
+    resolveEnrichers("[[lookup @labels.description.template activity=save]]", actor, taunt),
+    "10-foot-radius Sphere"
+  );
+  assert.equal(
+    resolveEnrichers("[[/skill skill=perception dc=15 passive=true format=long]]", actor, taunt),
+    "passive Wisdom (Perception) score of 15 or higher"
   );
   assert.equal(
     resolveEnrichers("[[/save cha dc=\"8 + @prof\" format=long]]", actor, taunt),
