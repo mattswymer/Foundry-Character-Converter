@@ -287,8 +287,12 @@ const spellcastingText=actor=>{
       const ordinal=level===1?"1st":level===2?"2nd":level===3?"3rd":level+"th";
       lines.push((level===0?"Cantrips (at will)":ordinal+" level"+slot)+": "+names.join(", "));
     }
+    const spellDisplayName=spell=>{
+      const linked=linkedFrequency(spell);
+      return linked&&linked.max>0?spell.name+" ("+Math.max(0,linked.max-linked.spent)+")":spell.name;
+    };
     const freqGroups=new Map();
-    for(const spell of frequencySpells){const freq=frequencyLabel(spell);if(!freqGroups.has(freq))freqGroups.set(freq,[]);freqGroups.get(freq).push(spell.name);}
+    for(const spell of frequencySpells){const freq=frequencyLabel(spell);if(!freqGroups.has(freq))freqGroups.set(freq,[]);freqGroups.get(freq).push(spellDisplayName(spell));}
     for(const [freq,names] of freqGroups)lines.push(freq+": "+names.join(", "));
     blocks.push(lines.join("\n"));
   }
