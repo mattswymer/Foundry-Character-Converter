@@ -1,0 +1,8 @@
+{
+  "name": "foundry-character-converter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
