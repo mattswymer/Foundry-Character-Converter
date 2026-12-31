@@ -88,6 +88,7 @@ const resolvePath=(path,actor,item,activity)=>{
     if(tail==="dc")return actorDc(actor,ability);
     if(tail==="save")return abilityMod(actor,ability)+Number(actorProf(actor)*Number(actor?.system?.abilities?.[ability]?.proficient||0));
   }
+  if(p.join(".")==="prof")return actorProf(actor);
   if(p.join(".")==="details.type.config.label")return actor?.system?.details?.type?.custom||actor?.system?.details?.type?.value;
   if(activity&&p.join(".")==="save.dc.value"){
     const dc=activity.save?.dc||{};
@@ -131,7 +132,8 @@ const tokenizeOptions=raw=>{
 };
 const activityDamageParts=(item,activity,actor)=>{
   const parts=[];
-  for(const p of activity?.damage?.parts||activity?.healing?.parts||[]){
+  const activityParts=activity?.damage?.parts?.length?activity.damage.parts:activity?.healing?.parts||[];
+  for(const p of activityParts){
     let formula=p.custom?.enabled&&p.custom.formula?p.custom.formula:
       p.formula||[p.number!=null&&p.denomination!=null?p.number+"d"+p.denomination:"",p.bonus].filter(Boolean).join(" + ");
     if(formula)parts.push({formula,types:p.types||[],ability:false});
@@ -324,8 +326,9 @@ const spellcastingText=actor=>{
       lines.push((level===0?"Cantrips (at will)":ordinal+" level"+slot)+": "+names.join(", "));
     }
     const spellDisplayName=spell=>{
-      const linked=linkedFrequency(spell);
-      return linked&&linked.max>0?spell.name+" ("+Math.max(0,linked.max-linked.spent)+")":spell.name;
+      const linked=linkedFrequency(spell),uses=spell.system?.uses||{};
+      const max=linked?.max||Number(uses.max||0),spent=linked?.max?linked.spent:Number(uses.spent||0);
+      return max>0?spell.name+" ("+Math.max(0,max-spent)+")":spell.name;
     };
     const freqGroups=new Map();
     for(const spell of frequencySpells){const freq=frequencyLabel(spell);if(!freqGroups.has(freq))freqGroups.set(freq,[]);freqGroups.get(freq).push(spellDisplayName(spell));}
