@@ -40,7 +40,7 @@ const REF_NAMES={difficultterrain:"Difficult Terrain",halfcover:"Half Cover",thr
   healing:"Healing",temphp:"Temporary Hit Points",temp:"Temporary Hit Points"};
 const ABILITY_NAMES={str:"Strength",strength:"Strength",dex:"Dexterity",dexterity:"Dexterity",con:"Constitution",constitution:"Constitution",int:"Intelligence",intelligence:"Intelligence",wis:"Wisdom",wisdom:"Wisdom",cha:"Charisma",charisma:"Charisma"};
 const SKILL_NAMES={acr:["Acrobatics","dex"],ani:["Animal Handling","wis"],arc:["Arcana","int"],ath:["Athletics","str"],dec:["Deception","cha"],his:["History","int"],ins:["Insight","wis"],itm:["Intimidation","cha"],inv:["Investigation","int"],med:["Medicine","wis"],nat:["Nature","int"],prc:["Perception","wis"],prf:["Performance","cha"],per:["Persuasion","cha"],rel:["Religion","int"],slt:["Sleight of Hand","dex"],ste:["Stealth","dex"],sur:["Survival","wis"]};
-const TOOL_NAMES={alchemist:"Alchemist's Supplies",bagpipes:"Bagpipes",brewer:"Brewer's Supplies",calligrapher:"Calligrapher's Supplies",card:"Playing Card Set",carpenter:"Carpenter's Tools",cartographer:"Cartographer's Tools",chess:"Chess Set",cobbler:"Cobbler's Tools",cook:"Cook's Utensils",dice:"Dice Set",disg:"Disguise Kit",drum:"Drum",dulcimer:"Dulcimer",forg:"Forgery Kit",glassblower:"Glassblower's Tools",herb:"Herbalism Kit",horn:"Horn",jeweler:"Jeweler's Tools",leatherworker:"Leatherworker's Tools",mason:"Mason's Tools",navg:"Navigator's Tools",painter:"Painter's Supplies",panflute:"Pan Flute",pois:"Poisoner's Kit",potter:"Potter's Tools",shawm:"Shawm",smith:"Smith's Tools",thief:"Thieves' Tools",tinker:"Tinker's Tools",weaver:"Weaver's Tools",woodcarver:"Woodcarver's Tools"};
+const TOOL_NAMES={alchemist:"Alchemist's Supplies",bagpipes:"Bagpipes",brewer:"Brewer's Supplies",calligrapher:"Calligrapher's Supplies",card:"Playing Card Set",carpenter:"Carpenter's Tools",cartographer:"Cartographer's Tools",chess:"Chess Set",cobbler:"Cobbler's Tools",cook:"Cook's Utensils",dice:"Dice Set",disg:"Disguise Kit",drum:"Drum",dulcimer:"Dulcimer",flute:"Flute",forg:"Forgery Kit",glassblower:"Glassblower's Tools",herb:"Herbalism Kit",horn:"Horn",jeweler:"Jeweler's Tools",leatherworker:"Leatherworker's Tools",lute:"Lute",lyre:"Lyre",mason:"Mason's Tools",navg:"Navigator's Tools",painter:"Painter's Supplies",panflute:"Pan Flute",pois:"Poisoner's Kit",potter:"Potter's Tools",shawm:"Shawm",smith:"Smith's Tools",thief:"Thieves' Tools",tinker:"Tinker's Tools",viol:"Viol",weaver:"Weaver's Tools",woodcarver:"Woodcarver's Tools"};
 const VEHICLE_NAMES={water:"Water Vehicles",land:"Land Vehicles",air:"Air Vehicles"};
 const LANGUAGE_NAMES={common:"Common",sign:"Common Sign Language",draconic:"Draconic",dwarvish:"Dwarvish",elvish:"Elvish",giant:"Giant",gnomish:"Gnomish",goblin:"Goblin",halfling:"Halfling",orc:"Orc",aarakocra:"Aarakocra",abyssal:"Abyssal",celestial:"Celestial",deep:"Deep Speech",druidic:"Druidic",gith:"Gith",gnoll:"Gnoll",infernal:"Infernal",primordial:"Primordial",aquan:"Aquan",auran:"Auran",ignan:"Ignan",terran:"Terran",sylvan:"Sylvan",cant:"Thieves' Cant",undercommon:"Undercommon"};
 const getActivities=item=>Object.values(item?.system?.activities||{});
@@ -100,14 +100,22 @@ const resolvePath=(path,actor,item,activity)=>{
     return dc.formula?(calculateFlatFormula(dc.formula)??dc.formula):(dc.calculation==="spellcasting"?actorDc(actor,actor?.system?.attributes?.spellcasting||"int"):dc.calculation&&ABILITY_NAMES[dc.calculation]?actorDc(actor,dc.calculation):undefined);
   }
   if(activity&&p.join(".")==="labels.description.range"){
-    const r=activity.range||{};return r.value?(r.value+" "+(r.units||"ft")):r.special||undefined;
+    const r=activity.range||{},unit=r.units==="ft"?"feet":r.units||"";
+    return r.value?(r.value+" "+unit):r.special||undefined;
   }
   if(activity&&p.join(".")==="labels.description.affects"){
-    const a=activity.target?.affects||{};return a.special||([a.count,a.type].filter(Boolean).join(" ")||undefined);
+    const a=activity.target?.affects||{};
+    if(a.special)return a.special;
+    if(!a.type)return undefined;
+    return a.count==="1"||a.count===1?"each "+a.type:a.count?a.count+" "+a.type+(Number(a.count)>1?"s":""):"each "+a.type;
   }
   if(activity&&p.join(".")==="labels.description.template"){
     const t=activity.target?.template||{};
-    return [t.size,t.type].filter(Boolean).join("-")+(t.size||t.type?" "+(t.units||"ft"):"")||undefined;
+    if(!t.size&&!t.type)return undefined;
+    const unit=t.units==="ft"?"foot":t.units||"";
+    const size=t.size?String(t.size)+"-"+unit:"";
+    const shape=REF_NAMES[t.type]||t.type||"area";
+    return t.type==="sphere"&&size?size+"-radius "+shape:size+" "+shape;
   }
   if(activity&&p.join(".")==="labels.toHit")return fmtBonus(actorProf(actor)+abilityMod(actor,itemAbility(item,activity,actor)));
   if(p.join(".")==="attributes.prof")return actorProf(actor);
@@ -152,7 +160,7 @@ const tokenizeOptions=raw=>{
   rest.push(raw.slice(last));
   return {named,rest:rest.join(" ").trim().split(/\s+/).filter(Boolean)};
 };
-const activityDamageParts=(item,activity,actor)=>{
+const activityDamageParts=(item,activity,actor,attackMode)=>{
   const parts=[];
   const activityParts=activity?.damage?.parts?.length?activity.damage.parts:activity?.healing?.parts||[];
   for(const p of activityParts){
@@ -160,14 +168,15 @@ const activityDamageParts=(item,activity,actor)=>{
       p.formula||[p.number!=null&&p.denomination!=null?p.number+"d"+p.denomination:"",p.bonus].filter(Boolean).join(" + ");
     if(formula)parts.push({formula,types:p.types||[],ability:false});
   }
-  if(activity?.damage?.includeBase&&item?.system?.damage?.base){
-    const b=item.system.damage.base;
+  const selectedBase=attackMode==="twoHanded"&&item?.system?.damage?.versatile?.denomination?item.system.damage.versatile:item?.system?.damage?.base;
+  if(activity?.damage?.includeBase&&selectedBase){
+    const b=selectedBase;
     let formula=b.custom?.enabled&&b.custom.formula?b.custom.formula:
       [b.number!=null&&b.denomination!=null?b.number+"d"+b.denomination:"",b.bonus].filter(Boolean).join(" + ");
     if(formula)parts.unshift({formula,types:b.types||[],ability:item.type==="weapon"});
   }
-  if(!parts.length&&(!activity||activity.damage?.includeBase!==false)&&item?.type==="weapon"&&item.system?.damage?.base){
-    const b=item.system.damage.base;
+  if(!parts.length&&(!activity||activity.damage?.includeBase!==false)&&item?.type==="weapon"&&selectedBase){
+    const b=selectedBase;
     let formula=b.custom?.enabled&&b.custom.formula?b.custom.formula:
       [b.number!=null&&b.denomination!=null?b.number+"d"+b.denomination:"",b.bonus].filter(Boolean).join(" + ");
     if(formula)parts.push({formula,types:b.types||[],ability:true});
@@ -197,7 +206,7 @@ const enrichDamage=(cmd,raw,actor,item)=>{
     const types=typeIndex<0?(named.type||"").split(/[\/|]/):rest.slice(typeIndex).filter(t=>DAMAGE_TYPES.includes(t.toLowerCase()));
     if(formula)parts=[{formula,types,ability:false}];
   }
-  else if(activity||cmd==="damage")parts=activityDamageParts(item,activity,actor);
+  else if(activity||cmd==="damage")parts=activityDamageParts(item,activity,actor,named.attackMode||rest.find(x=>x==="twoHanded"));
   if(!parts.length&&rest.length){
     const typeIndex=rest.findIndex(t=>DAMAGE_TYPES.includes(t.toLowerCase()));
     const formula=(typeIndex<0?rest:rest.slice(0,typeIndex)).filter(t=>!["average","extended","long","short","temp"].includes(t.toLowerCase())).join(" ");
@@ -254,6 +263,14 @@ const enrichAttack=(raw,actor,item)=>{
   const target=activity?.target?.affects?.special||((activity?.target?.affects?.count||"1")+" target");
   const fmt=named.format|| (rest.includes("extended")?"extended":"short");
   if(fmt!=="extended")return fmt==="long"?fmtBonus(bonus)+" to hit":fmtBonus(bonus);
+  const rules=named.rules||item?.system?.source?.rules||actor?.system?.details?.rules||"2014";
+  if(rules==="2024"){
+    const kind=(mode==="ranged"?"Ranged":"Melee")+(classification==="spell"?" Spell":"")+" Attack Roll: ";
+    let details=fmtBonus(bonus);
+    if(ranged&&range)details+=", range "+range+(item?.system?.range?.long?"/"+item.system.range.long:"")+" "+unit;
+    else if(reach)details+=", reach "+reach+" "+unit;
+    return kind+details;
+  }
   const kind=(mode==="ranged"?"Ranged":"Melee")+" "+(classification==="spell"?"Spell":"Weapon")+" Attack: ";
   let details=fmtBonus(bonus)+" to hit";
   if(ranged&&range)details+=", range "+range+(item?.system?.range?.long?"/"+item.system.range.long:"")+" "+unit;
@@ -295,7 +312,10 @@ const enrichCheckSave=(cmd,raw,actor,item)=>{
   const proficiencies=[...labels,...(cmd==="tool"?toolLabels:[]),...vehicleLabels];
   const name=abLabel+(proficiencies.length?" ("+proficiencies.join(", ")+")":"");
   const fmt=named.format|| (rest.includes("long")?"long":"short");
-  if(named.passive==="true"||rest.includes("passive"))return (dc?"DC "+dc+" ":"")+"passive "+name+(labels.length?" score":"");
+  if(named.passive==="true"||rest.includes("passive")){
+    if(fmt==="long"&&dc)return "passive "+name+" score of "+dc+" or higher";
+    return (dc?"DC "+dc+" ":"")+"passive "+name;
+  }
   const using=cmd!=="tool"&&toolLabels.length?" using "+toolLabels.join(", "):"";
   return (dc?"DC "+dc+" ":"")+name+(fmt==="long"?" check":"")+using;
 };
