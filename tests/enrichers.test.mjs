@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveEnrichers, fromFoundry, fromText, from5e, toFoundry, blank } from "../core.js";
+import { resolveEnrichers, fromFoundry, fromText, from5e, toFoundry, to5e, toText, toMarkdown, blank } from "../core.js";
 
 class TestDOMParser {
   parseFromString(html) {
