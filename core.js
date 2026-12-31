@@ -150,7 +150,7 @@ export function fromText(raw) {
   let last=0;
   for(const [k,label] of Object.entries(fields)){
     const i=lines.findIndex(l=>new RegExp(`^(?:${label})\\b`,'i').test(l));
-    if(i<0){c.warnings.push(`No ${label.replace(/\(\?:|\)\?/g,'').split('|')[0]} line found.`);if(!['ac','hp','speed','cr'].includes(k))c[k]='';continue}
+    if(i<0){if(['ac','hp','speed','cr'].includes(k))c.warnings.push(`No ${label.replace(/\(\?:|\)\?/g,'').split('|')[0]} line found.`);else c[k]='';continue}
     c[k]=lines[i].replace(new RegExp(`^(?:${label})\\b[.:]?\\s*`,'i'),''); last=Math.max(last,i);
   }
   const ac=String(c.ac).match(/(\d+)\s*(?:\((.*)\))?/); c.ac=+ac?.[1]||10; c.armor=ac?.[2]||'';
@@ -207,7 +207,7 @@ export function toFoundry(c) {
   const items=Object.keys(SECTIONS).flatMap(k=>c[k].map(e=>{const a=id(), type={actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary'}[k];
     return {_id:id(),name:e.name||'Feature',type:'feat',img:'icons/svg/item-bag.svg',system:{type:{value:'monster'},description:{value:e.text.split('\n').map(p=>`<p>${esc(p)}</p>`).join('')},activities:type?{[a]:{_id:a,type:'utility',activation:{type,value:1}}}:{}}}}));
   return {name:c.name,type:'npc',img:'icons/svg/mystery-man.svg',items,effects:[],system:{
-    abilities:Object.fromEntries(AB.map(k=>[k,{value:c.abil[k],proficient:Object.prototype.hasOwnProperty.call(saves,FULL[k].toLowerCase())?1:0}])),
+    abilities:Object.fromEntries(AB.map(k=>[k,{value:c.abil[k],proficient:(k in saves)||(FULL[k].toLowerCase() in saves)?1:0}])),
     attributes:{ac:{flat:c.ac,calc:'natural'},hp:{value:c.hp,max:c.hp,formula:c.hd},movement:{...speeds(c.speed),units:'ft'},senses:{special:c.senses}},
     details:{alignment:c.alignment,cr:crNum(c.cr),type:{value:c.type.toLowerCase()},biography:{value:`<p>${esc(c.notes)}</p>`}},
     skills:Object.fromEntries(Object.entries(SKILLS).filter(([,[n]])=>Object.prototype.hasOwnProperty.call(sk,n.toLowerCase())).map(([k])=>[k,{value:1}])),

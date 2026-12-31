@@ -21,18 +21,27 @@ hr{border:0;height:4px;margin:8px 0;background:var(--red);clip-path:polygon(0 0,
 .add{font:12px system-ui;border-style:dashed;background:none;color:var(--red);margin:4px 4px 0 0}.remove{font:11px system-ui;padding:1px 5px;margin-left:6px;border-color:#b66;color:#9b2518;background:transparent}.field-tools{margin-top:8px}.field-tools .add{color:#374b61}.entry{position:relative}
 #sheet.v24{--red:#5b160c;background:#f2ead9;border:1px solid #b9a98a;border-radius:8px}.v24 h2{font-size:19px}.v24 th{font-size:12px;font-weight:400}.v24 td{border-bottom:1px solid #b9a98a}
 @media print{:root{--bg:#fff}nav,#msg,#paste,.add{display:none!important}main{margin:0;max-width:none;padding:0}#sheet{box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.entry{break-inside:avoid}}
+
+nav{position:sticky;top:0;z-index:2}button:disabled{opacity:.4}
+[popover]{inset:64px 12px auto auto;margin:0;padding:10px;background:var(--ui);color:var(--ink);border:1px solid #8896a0;border-radius:8px;box-shadow:0 8px 30px #0005}
+[popover] div{display:flex;gap:6px;margin-bottom:6px}[popover] button:first-child{flex:1;text-align:left}
+#start{text-align:center;border:2px dashed #8896a0;border-radius:12px;padding:32px 16px;background:var(--ui)}#start textarea{min-height:140px;margin:12px 0}
+.remove{border:0;background:none;color:var(--red);padding:0 6px}@media(hover:hover){.remove{opacity:0}.entry:hover .remove,.remove:focus-visible{opacity:1}}
+[hidden]{display:none!important}
+@media print{.remove,[popover],#start{display:none!important}}
 </style></head><body>
 <nav>
-<label class="btn">Open file<input class="sr" id="file" type="file" accept=".json,.txt,.md,.pdf"></label>
-<button id="pasteBtn">Paste text</button><button id="new">New creature</button>
-<select id="ed" aria-label="Statblock style"><option value="14">2014 style</option><option value="24">2024 style</option></select>
-<label><input type="checkbox" id="wide"> Two columns</label>
-<select id="fmt" aria-label="Export format"><option value="foundry">Foundry JSON</option><option value="5e">5eTools JSON</option><option value="text">5eTools / plain text</option><option value="brew">Homebrewery</option><option value="md">Markdown</option></select>
-<button id="dl">Download</button><button id="copy">Copy</button><button id="print">Print or save PDF</button>
+<label class="btn">Import<input class="sr" id="file" type="file" accept=".json,.txt,.md,.pdf"></label>
+<button id="undo" disabled>Undo</button>
+<select id="ed" aria-label="Statblock style"><option value="14">2014</option><option value="24">2024</option></select>
+<button popovertarget="add">Add</button><button popovertarget="out">Export</button>
 </nav>
+<div id="out" popover></div><div id="add" popover></div>
 <main>
 <ul id="msg" aria-live="polite"></ul>
-<div id="paste" hidden><textarea id="raw" aria-label="Statblock to import" placeholder="Paste a statblock, Markdown, Homebrewery or JSON"></textarea><button id="go">Import</button></div>
+<section id="start"><h2>Drop a statblock here, or paste one</h2><p>Foundry, 5eTools, Homebrewery, Markdown, plain text or PDF</p>
+<textarea id="raw" aria-label="Paste a statblock" placeholder="Paste here"></textarea><br>
+<label class="btn">Choose a file<input class="sr" id="file2" type="file" accept=".json,.txt,.md,.pdf"></label> <button id="blank">Start blank</button></section>
 <article id="sheet"></article>
 </main>
 <script type="module">
@@ -43,62 +52,89 @@ try{const s=JSON.parse(localStorage.getItem(KEY));if(s){c=s.c;opt=s.opt}}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({c,opt}))}catch{}};
 const esc=s=>String(s??'').replace(/[&<>"]/g,m=>`&#${m.charCodeAt(0)};`);
 const E=(p,v)=>`<span contenteditable="plaintext-only" data-p="${p}">${esc(v)}</span>`;
-const hasValue=v=>String(v??'').trim().length>0;
-const visibleFields=new Set();
-const row=(label,p,v)=>hasValue(v)||visibleFields.has(p)?`<div class="red"><b>${label}</b> ${E(p,v)} <button class="remove" data-remove-field="${p}" title="Remove ${label}">×</button></div>`:'';
-const paren=(label,av,bv)=>`<div class="red"><b>${label}</b> ${E(av,c[av])}${hasValue(c[bv])||visibleFields.has(bv)?` (${E(bv,c[bv])} <button class="remove" data-remove-field="${bv}" title="Remove ${label} details">×</button>)`:''}</div>`;
+const has=v=>String(v??'').trim()!=='';
 const m=k=>C.sign(C.mod(c.abil[k]));
-
+const FIELDS={armor:'Armor details',hd:'Hit Dice',speed:'Speed',saves:'Saving Throws',skills:'Skills',vuln:'Damage Vulnerabilities',resist:'Damage Resistances',immune:'Damage Immunities',cimmune:'Condition Immunities',senses:'Senses',languages:'Languages'};
+let started=!!localStorage.getItem(KEY), history=[], shown=new Set();
+const snap=()=>{history.push({c:structuredClone(c),started});if(history.length>30)history.shift();$('undo').disabled=false};
+const row=p=>has(c[p])||shown.has(p)?`<div class="red"><b>${FIELDS[p]}</b> ${E(p,c[p])}</div>`:'';
+const extra=p=>has(c[p])||shown.has(p)?` (${E(p,c[p])})`:'';
+const saveOf=k=>c.saves.match(new RegExp('\\b'+k+'[a-z]*\\s*([+-]\\d+)','i'))?.[1]??m(k);
+const xpText=()=>opt.ed==='24'?`XP ${C.xp(c.cr)}; PB +${C.pb(c.cr)}`:`${C.xp(c.cr)} XP`;
+function derived(){
+  for(const e of $('sheet').querySelectorAll('[data-m]'))e.textContent=m(e.dataset.m);
+  for(const e of $('sheet').querySelectorAll('[data-s]'))e.textContent=saveOf(e.dataset.s);
+  const i=$('sheet').querySelector('[data-init]');if(i)i.textContent=`${m('dex')} (${10+C.mod(c.abil.dex)})`;
+  const x=$('sheet').querySelector('[data-xp]');if(x)x.textContent=xpText();
+}
 function render(){
+  $('start').hidden=started;$('sheet').hidden=!started;
+  $('ed').value=opt.ed;
+  $('msg').innerHTML=c.warnings.map(w=>`<li>${esc(w)}</li>`).join('');
+  if(!started)return;
   const v24=opt.ed==='24', ab=k=>E('abil.'+k,c.abil[k]);
-  let h=`<h1>${E('name',c.name)}</h1><p><i>${E('size',c.size)} ${E('type',c.type)}, ${E('alignment',c.alignment)}</i></p><hr>`;
-  h+=v24?`<div class="red"><b>AC</b> ${E('ac',c.ac)} &emsp; <b>Initiative</b> <span data-init>${m('dex')} (${10+C.mod(c.abil.dex)})</span></div>`+paren('HP','hp','hd')+row('Speed','speed',c.speed)
-    :paren('Armor Class','ac','armor')+paren('Hit Points','hp','hd')+row('Speed','speed',c.speed)+'<hr>';
-  h+=v24?`<table><tr><th></th><th>Score</th><th>Mod</th><th>Save</th></tr>${C.AB.map(k=>{const full={str:'Strength',dex:'Dexterity',con:'Constitution',int:'Intelligence',wis:'Wisdom',cha:'Charisma'}[k];const s=c.saves.match(new RegExp(full+'\\s*([+-]\\d+)','i'))?.[1];return `<tr><th>${k.toUpperCase()}</th><td>${ab(k)}</td><td data-m="${k}">${m(k)}</td><td>${s??m(k)}</td></tr>`}).join('')}</table>`
-    :`<table><tr>${C.AB.map(k=>`<th>${k.toUpperCase()}</th>`).join('')}</tr><tr>${C.AB.map(k=>`<td>${ab(k)} (<span data-m="${k}">${m(k)}</span>)</td>`).join('')}</tr></table><hr>`;
-  h+=(v24?[['Skills','skills'],['Vulnerabilities','vuln'],['Resistances','resist'],['Immunities','immune'],['Condition Immunities','cimmune']]
-    :[['Saving Throws','saves'],['Skills','skills'],['Damage Vulnerabilities','vuln'],['Damage Resistances','resist'],['Damage Immunities','immune'],['Condition Immunities','cimmune']])
-    .concat([['Senses','senses'],['Languages','languages']]).map(([l,p])=>row(l,p,c[p])).join('');
-  h+=`<div class="red"><b>${v24?'CR':'Challenge'}</b> ${E('cr',c.cr)} (${v24?`XP ${C.xp(c.cr)}; PB +${C.pb(c.cr)}`:C.xp(c.cr)+' XP'})</div><hr>`;
+  let h=`<h1>${E('name',c.name)}</h1><p><i>${E('size',c.size)} ${E('type',c.type)}, ${E('alignment',c.alignment)}</i></p><hr>
+  <div class="red"><b>${v24?'AC':'Armor Class'}</b> ${E('ac',c.ac)}${extra('armor')}${v24?' &emsp; <b>Initiative</b> <span data-init></span>':''}</div>
+  <div class="red"><b>${v24?'HP':'Hit Points'}</b> ${E('hp',c.hp)}${extra('hd')}</div>${row('speed')}<hr>`;
+  h+=v24?`<table><tr><th></th><th>Score</th><th>Mod</th><th>Save</th></tr>${C.AB.map(k=>`<tr><th>${k.toUpperCase()}</th><td>${ab(k)}</td><td data-m="${k}"></td><td data-s="${k}"></td></tr>`).join('')}</table>`
+    :`<table><tr>${C.AB.map(k=>`<th>${k.toUpperCase()}</th>`).join('')}</tr><tr>${C.AB.map(k=>`<td>${ab(k)} (<span data-m="${k}"></span>)</td>`).join('')}</tr></table><hr>`;
+  h+=Object.keys(FIELDS).slice(v24?4:3).map(row).join('');
+  h+=`<div class="red"><b>${v24?'CR':'Challenge'}</b> ${E('cr',c.cr)} (<span data-xp></span>)</div><hr>`;
   for(const [k,title] of Object.entries(C.SECTIONS)){
     if(c[k].length&&(v24||k!=='traits'))h+=`<h2>${title}</h2>`;
-    h+=c[k].map((e,i)=>`<p class="entry">${E(`${k}.${i}.name`,e.name)}${e.name?'. ':' '}${E(`${k}.${i}.text`,e.text)} <button class="remove" data-remove-entry="${k}.${i}" title="Remove ${title.slice(0,-1)}">×</button></p>`).join('');
+    h+=c[k].map((e,i)=>`<p class="entry">${E(`${k}.${i}.name`,e.name)}${e.name?'. ':' '}${E(`${k}.${i}.text`,e.text)}<button class="remove" data-rm="${k}.${i}" aria-label="Remove ${esc(e.name)}">×</button></p>`).join('');
   }
-  h+=Object.entries(C.SECTIONS).map(([k,t])=>`<button class="add" data-add="${k}">Add ${t.toLowerCase()} entry</button>`).join('');
-  h+=`<div class="field-tools"><b>Add statblock field:</b> ${[['saves','Saving Throws'],['skills','Skills'],['vuln','Damage Vulnerabilities'],['resist','Damage Resistances'],['immune','Damage Immunities'],['cimmune','Condition Immunities'],['senses','Senses'],['languages','Languages'],['armor','Armor details'],['hd','Hit Dice']].map(([p,l])=>`<button class="add" data-add-field="${p}">${l}</button>`).join('')}</div>`;
-  $('sheet').innerHTML=h;
-  $('sheet').className=(v24?'v24':'')+(opt.wide?' wide':'');
-  $('ed').value=opt.ed;$('wide').checked=opt.wide;
-  $('msg').innerHTML=c.warnings.map(w=>`<li>${esc(w)}</li>`).join('');
+  $('sheet').innerHTML=h;$('sheet').className=(v24?'v24':'')+(opt.wide?' wide':'');
+  derived();
+  $('add').innerHTML=Object.entries(C.SECTIONS).map(([k,t])=>`<div><button data-add="${k}">${t}</button></div>`).join('')
+    +Object.entries(FIELDS).filter(([p])=>!has(c[p])).map(([p,l])=>`<div><button data-field="${p}">${l}</button></div>`).join('');
   save();
 }
-
+const FMT={foundry:['Foundry JSON','json',()=>JSON.stringify(C.toFoundry(c),null,2)],e5:['5eTools JSON','json',()=>JSON.stringify(C.to5e(c),null,2)],text:['Plain text','txt',()=>C.toText(c)],brew:['Homebrewery','md',()=>C.toBrewery(c)],md:['Markdown','md',()=>C.toMarkdown(c)]};
+$('out').innerHTML='<div><button data-print>Print or save PDF</button><button data-cols>1 or 2 columns</button></div>'+Object.entries(FMT).map(([k,[l]])=>`<div><button data-dl="${k}">Download ${l}</button><button data-copy="${k}">Copy</button></div>`).join('');
+$('out').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;const {dl,copy}=b.dataset;
+  if(!started){$('msg').innerHTML='<li>Import or start a creature first.</li>';return}
+  if('cols' in b.dataset){opt.wide=!opt.wide;render()}
+  if('print' in b.dataset){$('out').hidePopover();document.title=c.name;print()}
+  if(dl){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([FMT[dl][2]()]));a.download=c.name.replace(/[^\w-]+/g,'-')+'.'+FMT[dl][1];a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);$('out').hidePopover()}
+  if(copy){try{await navigator.clipboard.writeText(FMT[copy][2]());b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)}catch{b.textContent='Blocked'}}
+};
+$('add').onclick=e=>{
+  const {add,field}=e.target.dataset;if(!add&&!field)return;
+  snap();started=true;
+  if(add)c[add].push({name:'New feature',text:'Describe it.'});else shown.add(field);
+  render();$('add').hidePopover();
+  const el=$('sheet').querySelector(`[data-p="${add?`${add}.${c[add].length-1}.name`:field}"]`);
+  el?.focus();if(el)getSelection().selectAllChildren(el);
+};
+let before;
+$('sheet').addEventListener('focusin',e=>{if(e.target.dataset.p)before={c:structuredClone(c),text:e.target.textContent}});
 $('sheet').addEventListener('input',e=>{
   const p=e.target.dataset.p;if(!p)return;
-  const path=p.split('.'), key=path.pop(), obj=path.reduce((o,k)=>o[k],c);
-  const v=e.target.textContent;
-  obj[key]=(path[0]==='abil'||key==='ac'||key==='hp')?parseInt(v)||0:v;
-  if(path[0]==='abil')$('sheet').querySelector(`[data-m="${key}"]`).textContent=m(key);
-  save();
+  const path=p.split('.'), key=path.pop(), obj=path.reduce((o,k)=>o[k],c), v=e.target.textContent;
+  obj[key]=(path[0]==='abil'||p==='ac'||p==='hp')?parseInt(v)||0:v;
+  derived();save();
 });
 $('sheet').addEventListener('focusout',e=>{
-  const [k,i,f]=(e.target.dataset.p||'').split('.');
-  if(f&&c[k][i]&&!c[k][i].name.trim()&&!c[k][i].text.trim()){c[k].splice(i,1);render()}
+  const p=e.target.dataset.p;if(!p||!before||e.target.textContent===before.text)return;
+  history.push({c:before.c,started:true});$('undo').disabled=false;
+  const [k,i,f]=p.split('.');
+  if(f&&c[k][i]&&!has(c[k][i].name)&&!has(c[k][i].text)){c[k].splice(i,1);render()}
+  else if(FIELDS[p]&&!has(e.target.textContent)){shown.delete(p);render()}
 });
-$('sheet').addEventListener('click',e=>{
-  const k=e.target.dataset.add;if(k){c[k].push({name:'New feature',text:'Describe it.'});render();return}
-  const p=e.target.dataset.addField;if(p){visibleFields.add(p);if(!hasValue(c[p]))c[p]='';render();$('sheet').querySelector(`[data-p=\"${p}\"]`)?.focus();return}
-  const removeField=e.target.dataset.removeField;if(removeField){c[removeField]='';visibleFields.delete(removeField);render();return}
-  const removeEntry=e.target.dataset.removeEntry;if(removeEntry){const [section,index]=removeEntry.split('.');c[section].splice(Number(index),1);render()}
-});
-
+$('sheet').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.p&&!e.target.dataset.p.endsWith('text')){e.preventDefault();e.target.blur()}});
+$('sheet').addEventListener('click',e=>{const r=e.target.dataset.rm;if(r){const [k,i]=r.split('.');snap();c[k].splice(+i,1);render()}});
+$('undo').onclick=()=>{const h=history.pop();if(!h)return;({c,started}=h);if(!started)try{localStorage.removeItem(KEY)}catch{}$('undo').disabled=!history.length;render()};
 function load(input){
   try{
-    const t=input.trim();
-    if(t.startsWith('{')){const j=JSON.parse(t), a=j.actor||j; c=a.system?C.fromFoundry(a):C.from5e(a)}
-    else c=C.fromText(t);
-    render();return true;
-  }catch(err){$('msg').innerHTML=`<li>Import failed: ${esc(err.message)}. Your current creature is unchanged.</li>`;return false}
+    const t=input.trim();let next;
+    if(t.startsWith('{')){const j=JSON.parse(t), a=j.actor||j;
+      if(!a.system&&!a.monster&&!a.str)throw Error('this JSON is not a creature');
+      next=a.system?C.fromFoundry(a):C.from5e(a)}
+    else{if(!/\b(armor class|AC|hit points|HP)\b/i.test(t))throw Error('no Armor Class or Hit Points found');next=C.fromText(t)}
+    snap();c=next;started=true;shown.clear();render();return true;
+  }catch(err){$('msg').innerHTML=`<li>Couldn’t import: ${esc(err.message)}.</li>`;return false}
 }
 async function pdfText(file){
   const base='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/';
@@ -110,25 +146,16 @@ async function pdfText(file){
 }
 async function open(file){
   if(!file)return;
-  try{
-    const pdf=/\.pdf$/i.test(file.name), t=pdf?await pdfText(file):await file.text();
-    if(!t.trim())throw Error('no readable text in this file');
-    if(load(t)&&pdf){c.warnings.push('PDF layouts vary. Check the text order.');render()}
+  try{const isPdf=/\.pdf$/i.test(file.name);
+    if(load(isPdf?await pdfText(file):await file.text())&&isPdf){c.warnings.push('PDF layouts vary. Check the text order.');render()}
   }catch(err){$('msg').innerHTML=`<li>Couldn’t open the file: ${esc(err.message)}</li>`}
 }
-$('file').onchange=e=>{open(e.target.files[0]);e.target.value=''};
+for(const id of ['file','file2'])$(id).onchange=e=>{open(e.target.files[0]);e.target.value=''};
 addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',e=>{e.preventDefault();open(e.dataTransfer.files[0])});
-$('pasteBtn').onclick=()=>{$('paste').hidden=!$('paste').hidden};
-$('go').onclick=()=>{if(load($('raw').value)){$('paste').hidden=true;$('raw').value=''}};
-$('new').onclick=()=>{if(confirm('Replace this creature with a blank one? Download it first to keep it.')){c=C.blank();render()}};
+addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];f?open(f):load(e.dataTransfer.getData('text'))});
+addEventListener('paste',e=>{if(e.target.isContentEditable)return;const t=e.clipboardData.getData('text');if(t){e.preventDefault();load(t)}});
+$('blank').onclick=()=>{snap();c=C.blank();started=true;render()};
 $('ed').onchange=e=>{opt.ed=e.target.value;render()};
-$('wide').onchange=e=>{opt.wide=e.target.checked;render()};
-const output=()=>{const f=$('fmt').value;return f==='foundry'?[JSON.stringify(C.toFoundry(c),null,2),'json']:f==='5e'?[JSON.stringify(C.to5e(c),null,2),'json']:f==='text'?[C.toText(c),'txt']:f==='brew'?[C.toBrewery(c),'md']:[C.toMarkdown(c),'md']};
-$('dl').onclick=()=>{const [t,ext]=output(), a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download=c.name.replace(/[^\w-]+/g,'-')+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
-$('copy').onclick=async e=>{try{await navigator.clipboard.writeText(output()[0]);e.target.textContent='Copied';setTimeout(()=>e.target.textContent='Copy',1500)}catch{$('msg').innerHTML='<li>Copy was blocked. Use Download instead.</li>'}};
-const printTitle=()=>`${c.name.trim()||'Creature'} (${opt.ed==='24'?'2024':'2014'})`;
-$('print').onclick=()=>{document.title=printTitle();print()};
 addEventListener('afterprint',()=>{document.title='Creature Converter'});
 render();
 </script></body></html>
