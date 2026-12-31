@@ -273,6 +273,7 @@ const enrichCheckSave=(cmd,raw,actor,item)=>{
   const dcRaw=named.dc||rest.find(x=>/^\d+$/.test(x));
   const resolvedDc=dcRaw?resolveFormula(dcRaw,actor,item,activity):null;
   let dc=resolvedDc??activity?.save?.dc?.formula??activity?.check?.dc?.formula??null;
+  if(dc!==null&&dc!=="")dc=calculateFlatFormula(dc)??dc;
   if((dc===null||dc==="")&&activity?.save?.dc?.calculation==="spellcasting")dc=actorDc(actor,actor?.system?.attributes?.spellcasting||"int");
   if((dc===null||dc==="")&&activity?.save?.dc?.calculation&&ABILITY_NAMES[activity.save.dc.calculation])dc=actorDc(actor,activity.save.dc.calculation);
   if(cmd==="save"||cmd==="concentration"){
