@@ -118,7 +118,8 @@ export function from5e(j) {
 /* ---------- Text, Markdown, Homebrewery, PDF text ---------- */
 export function fromText(raw) {
   const c=blank();
-  const lines=raw.replace(/\{\{[^\n]*|\}\}/g,'').replace(/::/g,' ').replace(/[−–]/g,'-').replace(/[*_>#]/g,'').split(/\r?\n/)
+  const cleaned=String(raw).replace(/\\\r?\n/g,'\n').replace(/\\([\\*_#|{}])/g,'$1');
+  const lines=cleaned.replace(/\{\{[^\n]*|\}\}/g,'').replace(/::/g,' ').replace(/[−–]/g,'-').replace(/[*_>#]/g,'').split(/\r?\n/)
     .map(l=>l.replace(/\|/g,' ').trim()).filter(l=>l&&!/^[:\- ]+$/.test(l));
   // Drop D&D Beyond column headings and footer lines.
   for(let i=lines.length-1;i>=0;i--) if(/^((mod|save)(\s+(mod|save))*|proficiency bonus:? *\+?\d+|(habitat|treasure|environment|source):.*)$/i.test(lines[i])) lines.splice(i,1);
