@@ -652,7 +652,10 @@ export function fromText(raw) {
   }
   const ac=String(c.ac).match(/(\d+)\s*(?:\((.*)\))?/); c.ac=+ac?.[1]||10; c.armor=ac?.[2]||'';
   const hp=String(c.hp).match(/(\d+)\s*(?:\((.*)\))?/); c.hp=+hp?.[1]||0; c.hd=hp?.[2]||'';
-  c.cr=String(c.cr).match(/[\d/]+/)?.[0]||'0';\n  const immunityParts=String(c.immune||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean), conditions=new Set(['blinded','charmed','deafened','exhaustion','frightened','grappled','incapacitated','invisible','paralyzed','petrified','poisoned','prone','restrained','stunned','unconscious']);\n  const conditionParts=immunityParts.filter(x=>conditions.has(x.toLowerCase())), damageParts=immunityParts.filter(x=>!conditions.has(x.toLowerCase()));\n  if(conditionParts.length){c.immune=damageParts.join(', ');c.cimmune=[c.cimmune,...conditionParts].filter(Boolean).join(', ');}
+  c.cr=String(c.cr).match(/[\d/]+/)?.[0]||'0';
+  const immunityParts=String(c.immune||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean), conditions=new Set(['blinded','charmed','deafened','exhaustion','frightened','grappled','incapacitated','invisible','paralyzed','petrified','poisoned','prone','restrained','stunned','unconscious']);
+  const conditionParts=immunityParts.filter(x=>conditions.has(x.toLowerCase())), damageParts=immunityParts.filter(x=>!conditions.has(x.toLowerCase()));
+  if(conditionParts.length){c.immune=damageParts.join(', ');c.cimmune=[c.cimmune,...conditionParts].filter(Boolean).join(', ');}
   // D&D Beyond 2025 uses labeled rows: STR 10 +0 +0 (score, modifier, save).
   // Match by ability name so the two Mod/Save column groups don't shift the scores.
   const abilityRows = [...text.matchAll(/(?:^|\n)\s*(STR|DEX|CON|INT|WIS|CHA)\s+(\d{1,2})\s+([+\-−–]\d+)\s+([+\-−–]\d+)(?=\s*(?:\n|$))/gim)];
