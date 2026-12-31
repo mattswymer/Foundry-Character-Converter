@@ -55,7 +55,7 @@ export function fromFoundry(a) {
   const passive=10+bonus('prc')+(Number(s.skills?.prc?.bonuses?.passive)||0);
   c.senses=[...['blindsight','darkvision','tremorsense','truesight'].filter(k=>Number(rg[k])).map(k=>`${k} ${rg[k]} ft.`),
     String(sn.special||'').replace(/,?\s*passive Perception \d+/i,''),`passive Perception ${passive}`].filter(Boolean).join(', ');
-  const list=(t,f=x=>x)=>[...(t?.value||[]).map(f),t?.custom].filter(Boolean).join(', ');
+  const list=(t,f=x=>x)=>{const values=Array.isArray(t?.value)?t.value:typeof t?.value==='string'?t.value.split(','):[];const custom=Array.isArray(t?.custom)?t.custom:typeof t?.custom==='string'?t.custom.split(','):[];return [...values,...custom].map(x=>f(String(x).trim())).filter(Boolean).join(', ')};
   c.vuln=list(tr.dv); c.resist=list(tr.dr); c.immune=list(tr.di); c.cimmune=list(tr.ci); c.languages=list(tr.languages,v=>LANGUAGE_NAMES[String(v).toLowerCase()]||cap(v));
 
   const own=items.filter(i=>!i.flags?.dnd5e?.cachedFor);
