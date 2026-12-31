@@ -1,4 +1,5 @@
 import { resolveEnrichers, spellcastingText, LANGUAGE_NAMES, ABILITY_NAMES } from './enrichers.js';
+export { resolveEnrichers };
 
 export const AB = ['str','dex','con','int','wis','cha'];
 const FULL = {str:'Strength',dex:'Dexterity',con:'Constitution',int:'Intelligence',wis:'Wisdom',cha:'Charisma'};
