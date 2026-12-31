@@ -172,7 +172,7 @@ const stats = c => [['Saving Throws',c.saves],['Skills',c.skills],['Damage Vulne
 const top = c => [['Armor Class',c.ac+(c.armor?` (${c.armor})`:'')],['Hit Points',c.hp+(c.hd?` (${c.hd})`:'')],['Speed',c.speed]];
 const scores = c => AB.map(k=>`${c.abil[k]} (${sign(mod(c.abil[k]))})`);
 const meta = c => `${c.size} ${c.type}, ${c.alignment}`;
-const body = (c,head,entry,gap) => Object.entries(SECTIONS).filter(([k])=>c[k].length).map(([k,t])=>(k==='traits'?'':head(t))+c[k].map(entry).join(gap)).join(gap);
+const body = (c,head,entry,gap) => Object.entries(SECTIONS).filter(([k])=>c[k].length).map(([k,t])=>(k==='traits'?'':head(t))+(k==='legendary'&&c.legendaryIntro?c.legendaryIntro+gap:'')+c[k].map(entry).join(gap)).join(gap);
 
 export const toText = c => [c.name,meta(c),...top(c).map(x=>x.join(' ')),'STR DEX CON INT WIS CHA',scores(c).join(' '),...stats(c).map(x=>x.join(' ')),
   c.legendaryIntro||'',body(c,t=>t+'\n',e=>(e.name?e.name+'. ':'')+e.text,'\n')].filter(Boolean).join('\n');
