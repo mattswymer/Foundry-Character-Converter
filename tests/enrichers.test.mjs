@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveEnrichers, fromFoundry } from "../core.js";
+import { resolveEnrichers, fromFoundry, fromText, from5e, toFoundry, blank } from "../core.js";
 
 class TestDOMParser {
   parseFromString(html) {
@@ -367,4 +367,74 @@ test("default damage output includes average values and inline roll formulas res
   };
   favian.items = [weapon];
   assert.match(resolveEnrichers(weapon.system.description.value, favian, weapon), /Hit: 11 \(2d8 \+ 2\) piercing damage/);
+});
+
+test("Foundry round-trip preserves feature sections and exact skill modifiers", () => {
+  const source = blank();
+  source.name = "Round Trip";
+  source.cr = "5";
+  source.abil.wis = 16;
+  source.features = [{ name: "Feature Entry", text: "Feature text." }];
+  source.lair = [{ name: "Lair Action", text: "Lair text." }];
+  source.regional = [{ name: "Regional Effect", text: "Regional text." }];
+  source.actions = [{ name: "Attack", text: "Attack text." }];
+  source.skills = "Perception +10";
+  const restored = fromFoundry(toFoundry(source));
+  assert.equal(restored.features[0].name, "Feature Entry");
+  assert.equal(restored.lair[0].name, "Lair Action");
+  assert.equal(restored.regional[0].name, "Regional Effect");
+  assert.equal(restored.actions[0].name, "Attack");
+  assert.equal(restored.skills, "Perception +10");
+});
+
+test("text import keeps names containing 'from' and wrapped Prone text in the same entry", () => {
+  const creature = fromText([
+    "Test Creature",
+    "Medium humanoid, neutral",
+    "Armor Class 12",
+    "Hit Points 10 (2d8)",
+    "Speed 30 ft.",
+    "Challenge 1 (200 XP)",
+    "Traits",
+    "Touch from Beyond. The target gains an unusual benefit.",
+    "Prone. The target falls to the ground."
+  ].join("\\n"));
+  assert.equal(creature.traits.length, 1);
+  assert.equal(creature.traits[0].name, "Touch from Beyond");
+  assert.match(creature.traits[0].text, /Prone\. The target falls to the ground\./);
+});
+
+test("text import separates damage and condition immunities", () => {
+  const creature = fromText([
+    "Test Creature",
+    "Medium humanoid, neutral",
+    "Armor Class 12",
+    "Hit Points 10",
+    "Speed 30 ft.",
+    "Immunities Poison; Poisoned"
+  ].join("\\n"));
+  assert.equal(creature.immune, "Poison");
+  assert.equal(creature.cimmune, "Poisoned");
+});
+
+test("5eTools 2024 action tags resolve saves and use 2024 attack wording", () => {
+  const creature = from5e({ monster: [{
+    name: "2024 Test",
+    source: "XMM",
+    size: ["M"],
+    type: "humanoid",
+    ac: [15],
+    hp: { average: 30, formula: "4d8 + 12" },
+    speed: { walk: 30 },
+    str: 12, dex: 14, con: 16, int: 10, wis: 12, cha: 10,
+    action: [{
+      name: "Arcane Strike",
+      entries: ["The target makes a {@actSave dex} or suffers the effect. {@actSaveFail} The creature takes damage.", "{@atk mw} {@hit +7} to hit."]
+    }]
+  }] });
+  const text = creature.actions[0].text;
+  assert.match(text, /Dexterity saving throw/);
+  assert.match(text, /Failure:/);
+  assert.match(text, /Melee Attack Roll:/);
+  assert.doesNotMatch(text, /\{@actSave|\{@atk/);
 });
