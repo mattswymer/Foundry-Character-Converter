@@ -19,8 +19,8 @@ hr{border:0;height:4px;margin:8px 0;background:var(--red);clip-path:polygon(0 0,
 [contenteditable]:hover{background:#0001}[contenteditable]:empty::after{content:'—';opacity:.4}
 .entry [data-p$=text]{white-space:pre-line}.entry [data-p$=name]{font-weight:700;font-style:italic}
 /* Statblock reordering controls */
-.entry{display:flex;align-items:flex-start;gap:5px;padding:3px 4px 3px 0;border-radius:4px;transition:background .12s,opacity .12s}
-.entry .entry-body{flex:1;min-width:0}.drag-handle{flex:0 0 18px;width:18px;height:24px;padding:2px 0;border:0;background:transparent;color:#8b8173;cursor:grab;opacity:0;touch-action:none;display:grid;place-items:center}
+.entry{display:flex;align-items:flex-start;gap:5px;padding:3px 0;border-radius:4px;transition:background .12s,opacity .12s;position:relative}
+.entry .entry-body{flex:1;min-width:0}.drag-handle{position:absolute;left:-19px;top:3px;width:16px;height:20px;padding:2px 0;border:0;background:transparent;color:#8b8173;cursor:grab;opacity:0;touch-action:none;display:grid;place-items:center}
 .drag-handle:focus-visible,.entry:hover .drag-handle{opacity:.85}.drag-handle:active{cursor:grabbing}.entry.dragging{opacity:.35}
 .entry.drop-before{box-shadow:inset 0 2px 0 #477ca8}.entry.drop-after{box-shadow:inset 0 -2px 0 #477ca8}
 .entry-move{display:flex;flex-direction:column;opacity:0}.entry:hover .entry-move,.entry:focus-within .entry-move{opacity:.8}
@@ -30,7 +30,7 @@ hr{border:0;height:4px;margin:8px 0;background:var(--red);clip-path:polygon(0 0,
 
 .add{font:12px system-ui;border-style:dashed;background:none;color:var(--red);margin:4px 4px 0 0}.entry{position:relative}
 #sheet.v24{--red:#5b160c;background:#f2ead9;color:#21190f;border:1px solid #b9a98a;border-radius:8px;padding:14px 16px;font-family:Georgia,'Times New Roman',serif;box-shadow:none}.v24 h1{font-variant:small-caps;font-size:24px;letter-spacing:.5px;color:#5b160c;border-bottom:2px solid #5b160c;padding-bottom:5px;margin:0 0 6px}.v24 h2{font-variant:small-caps;font-size:17px;font-weight:400;letter-spacing:.6px;color:#5b160c;border-bottom:1px solid #8d5140;padding:0 0 4px;margin:17px 0 8px}.v24>p{margin:4px 0 12px}.v24 hr{border:0;border-top:1px solid #b9a98a;margin:8px 0}.v24 th{font-size:11px;font-weight:400;color:#665e53}.v24 td{border-bottom:1px solid #b9a98a}.v24 table{border-collapse:collapse;background:#d8d3cc;width:100%;margin:8px 0}.v24 table th,.v24 table td{padding:3px 7px;text-align:center}.v24 table tr:nth-child(odd){background:#d0cbc4}.v24 .red{margin:3px 0}.v24 .entry{display:block;padding:3px 0;gap:0}.v24 .entry-body{font-size:14px;line-height:1.42}.v24 .entry-body [data-p$=name]{font-weight:700;font-style:italic}.v24{column-count:2;column-gap:18px;column-rule:0}.v24>h1,.v24>p,.v24>hr,.v24>.red,.v24>table{column-span:all}.v24 h2,.v24 .entry{break-inside:avoid}.v24 .entry-move{display:none}@media(max-width:620px){.v24{column-count:1}}
-.statblock-top{break-inside:avoid}.statblock-flow{min-width:0}.challenge-line{display:flex;align-items:baseline;gap:8px}.challenge-line .pb-value{margin-left:auto;white-space:nowrap}
+.statblock-top{break-inside:avoid}.statblock-flow{min-width:0}.challenge-line{display:flex;align-items:baseline;gap:4px}.challenge-line .pb-value{margin-left:auto;white-space:nowrap}
 #sheet.two-columns{column-count:2;column-width:auto;column-gap:26px;column-fill:balance}
 #sheet:not(.two-columns){column-count:1}
 #sheet .statblock-top,#sheet .statblock-flow{display:contents}
@@ -40,16 +40,17 @@ hr{border:0;height:4px;margin:8px 0;background:var(--red);clip-path:polygon(0 0,
 #sheet.v24 h1{column-span:all}
 #sheet.v24 .statblock-top{display:contents}
 
-#sheet.v24 .entry{display:flex;align-items:flex-start;position:relative;padding:3px 20px 3px 18px;gap:0}
+#sheet.v24 .entry{display:flex;align-items:flex-start;position:relative;padding:3px 20px 3px 0;gap:0}
 #sheet.v24 .entry-body{flex:1;min-width:0}
-#sheet.v24 .drag-handle{position:absolute;left:-2px;top:3px;width:16px;height:20px;opacity:0}
+#sheet.v24 .drag-handle{position:absolute;left:-19px;top:3px;width:16px;height:20px;opacity:0}
 #sheet.v24 .entry-move{position:absolute;right:-2px;top:2px;display:flex;flex-direction:row;opacity:0}
 #sheet.v24 .remove{position:absolute;right:-2px;top:21px;line-height:1;opacity:0}
 #sheet.v24 .entry:hover .drag-handle,#sheet.v24 .entry:focus-within .drag-handle,#sheet.v24 .entry:hover .entry-move,#sheet.v24 .entry:focus-within .entry-move,#sheet.v24 .entry:hover .remove,#sheet.v24 .remove:focus-visible{opacity:.85}
 @media(hover:none){#sheet.v24 .drag-handle,#sheet.v24 .entry-move,#sheet.v24 .remove{opacity:.8}}
 @media(max-width:620px){#sheet.two-columns{columns:1}}
 @media print{#sheet.two-columns{columns:2;column-fill:auto}}
-\n@media print{:root{--bg:#fff}nav,#msg,#paste,.add{display:none!important}main{margin:0;max-width:none;padding:0}#sheet{box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.entry{break-inside:avoid}}
+
+@media print{:root{--bg:#fff}nav,#msg,#paste,.add{display:none!important}main{margin:0;max-width:none;padding:0}#sheet{box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.entry{break-inside:avoid}}
 
 nav{position:sticky;top:0;z-index:2}button:disabled{opacity:.4}
 [popover]{inset:64px 12px auto auto;margin:0;padding:10px;background:var(--ui);color:var(--ink);border:1px solid #8896a0;border-radius:8px;box-shadow:0 8px 30px #0005}
@@ -62,9 +63,9 @@ html.drag::after{content:'Drop to import';position:fixed;inset:8px;z-index:9;dis
 #lib{max-height:70vh;overflow:auto;min-width:240px}
 dialog{width:min(640px,92vw);box-sizing:border-box;background:var(--ui);color:var(--ink);border:1px solid #8896a0;border-radius:12px;padding:20px}dialog::backdrop{background:#0008}#pasteRaw{min-height:40vh}#pasteErr:empty{display:none}
 </style></head><body>
-<nav>
+<nav id="toolbar" hidden>
 <label class="btn">Import<input class="sr" id="file" type="file" accept=".json,.txt,.md,.pdf"></label>
-<button id="undo" disabled>Undo</button><button id="pasteBtn">Paste text</button>
+<button id="undo" disabled>Undo</button>
 <select id="ed" aria-label="Statblock style"><option value="14">2014</option><option value="24">2024</option></select><select id="cols" aria-label="Statblock columns"><option value="1">1 column</option><option value="2">2 columns</option></select>
 <button popovertarget="lib">Library</button><button popovertarget="add">Add</button><button popovertarget="out">Export</button>
 </nav>
@@ -91,7 +92,7 @@ const LIB='creature-lib';
 const readLib=()=>{try{return JSON.parse(localStorage.getItem(LIB))||{}}catch{return {}}};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const store=list=>{try{const l=readLib();for(const x of list)l[x.id??=newId()]=x;localStorage.setItem(LIB,JSON.stringify(l))}catch{c.warnings=['Browser storage is full or blocked. Download your work to keep it.']}};
-const save=()=>{store([c]);try{localStorage.setItem(KEY,JSON.stringify({c,opt}))}catch{}};
+const save=()=>{if(libraryEligible)store([c]);try{localStorage.setItem(KEY,JSON.stringify({c,opt}))}catch{}};
 const SIZE=['Tiny','Small','Medium','Large','Huge','Gargantuan'];
 const size=(v,fallback='Medium')=>{const t=String(v??'').trim().toLowerCase();return t&&SIZE.find(s=>s.toLowerCase().startsWith(t))||fallback};
 const esc=s=>String(s??'').replace(/[&<>"]/g,m=>`&#${m.charCodeAt(0)};`);
@@ -99,8 +100,8 @@ const E=(p,v)=>`<span contenteditable="plaintext-only" data-p="${p}">${esc(v)}</
 const has=v=>String(v??'').trim()!=='';
 const m=k=>C.sign(C.mod(c.abil[k]));
 const FIELDS={armor:'Armor details',hd:'Hit Dice',speed:'Speed',saves:'Saving Throws',skills:'Skills',vuln:'Damage Vulnerabilities',resist:'Damage Resistances',immune:'Damage Immunities',cimmune:'Condition Immunities',senses:'Senses',languages:'Languages'};
-let started=!!localStorage.getItem(KEY), history=[], shown=new Set();
-const snap=()=>{history.push({c:structuredClone(c),started});if(history.length>30)history.shift();$('undo').disabled=false};
+let started=!!localStorage.getItem(KEY), libraryEligible=!!localStorage.getItem(KEY), history=[], shown=new Set();
+const snap=()=>{history.push({c:structuredClone(c),started,libraryEligible});if(history.length>30)history.shift();$('undo').disabled=false};
 const row=p=>has(c[p])||shown.has(p)?`<div class="red"><b>${FIELDS[p]}</b> ${E(p,c[p])}</div>`:'';
 const extra=p=>has(c[p])||shown.has(p)?` (${E(p,c[p])})`:'';
 const saveOf=k=>c.saves.match(new RegExp('\\b'+k+'[a-z]*\\s*([+-]\\d+)','i'))?.[1]??m(k);
@@ -113,7 +114,7 @@ function derived(){
   const pb=$('sheet').querySelector('.pb-value');if(pb)pb.innerHTML=`<b>Proficiency Bonus</b> +${C.pb(c.cr)}`;
 }
 function render(){
-  $('start').hidden=started;$('sheet').hidden=!started;
+  $('toolbar').hidden=!started;$('start').hidden=started;$('sheet').hidden=!started;
   $('ed').value=opt.ed;$('cols').value=String(opt.columns??1);
   $('msg').innerHTML=c.warnings.map(w=>`<li>${esc(w)}</li>`).join('');
   if(!started)return;
@@ -124,7 +125,7 @@ function render(){
   h+=v24?`<table><tr><th></th><th></th><th>MOD</th><th>SAVE</th><th></th><th></th><th>MOD</th><th>SAVE</th></tr>${[0,1,2].map(i=>{const a=C.AB[i],b=C.AB[i+3];return `<tr><th>${a.toUpperCase()}</th><td>${ab(a)}</td><td data-m="${a}"></td><td data-s="${a}"></td><th>${b.toUpperCase()}</th><td>${ab(b)}</td><td data-m="${b}"></td><td data-s="${b}"></td></tr>`}).join('')}</table>`
     :`<table><tr>${C.AB.map(k=>`<th>${k.toUpperCase()}</th>`).join('')}</tr><tr>${C.AB.map(k=>`<td>${ab(k)} (<span data-m="${k}"></span>)</td>`).join('')}</tr></table><hr>`;
   h+=Object.keys(FIELDS).slice(v24?4:3).map(row).join('');
-  h+=`<div class="red challenge-line"><b>${v24?'CR':'Challenge'}</b> ${E('cr',c.cr)} (<span data-xp></span>)${v24?'':`<span class="pb-value"><b>Proficiency Bonus</b> +${C.pb(c.cr)}</span>`}</div><hr>`;
+  h+=`<div class="red challenge-line"><b>${v24?'CR':'Challenge'}</b><span>${E('cr',c.cr)}</span><span class="xp-value">(<span data-xp></span>)</span>${v24?'':`<span class="pb-value"><b>Proficiency Bonus</b> +${C.pb(c.cr)}</span>`}</div><hr>`;
   if(!v24)h+='</div>'; else h=`<h1>${E('name',c.name)}</h1><div class="statblock-top">${h}</div>`;
   h+='<div class="statblock-flow">';
   for(const [k,title] of Object.entries(C.SECTIONS)){
@@ -166,7 +167,7 @@ $('sheet').addEventListener('input',e=>{
   const p=e.target.dataset.p;if(!p)return;
   const path=p.split('.'), key=path.pop(), obj=path.reduce((o,k)=>o[k],c), v=e.target.textContent;
   obj[key]=(path[0]==='abil'||p==='ac'||p==='hp')?parseInt(v)||0:v;
-  derived();save();
+  libraryEligible=true;derived();save();
 });
 $('sheet').addEventListener('focusout',e=>{
   const p=e.target.dataset.p;if(!p||!before||e.target.textContent===before.text)return;
@@ -199,7 +200,7 @@ $('sheet').addEventListener('drop',e=>{
   snap();const [item]=c[source.section].splice(source.index,1);let at=index+(after?1:0);if(source.section===target&&source.index<at)at--;c[target].splice(Math.max(0,Math.min(at,c[target].length)),0,item);render();
 });
 $('sheet').addEventListener('dragend',()=>{dragged=null;clearDrag()});
-$('undo').onclick=()=>{const h=history.pop();if(!h)return;({c,started}=h);if(!started)try{localStorage.removeItem(KEY)}catch{}$('undo').disabled=!history.length;render()};
+$('undo').onclick=()=>{const h=history.pop();if(!h)return;({c,started,libraryEligible}=h);if(!started)try{localStorage.removeItem(KEY)}catch{}$('undo').disabled=!history.length;render()};
 function load(input){
   try{
     const t=input.trim();let next;
@@ -209,7 +210,7 @@ function load(input){
         next=all[0];store(all);next.warnings.push(`${all.length} creatures added to your Library.`)}
       else next=a.system?C.fromFoundry(a):C.from5e(a)}
     else{if(!/\b(armor class|AC|hit points|HP)\b/i.test(t))throw Error('no Armor Class or Hit Points found');next=C.fromText(t)}
-    next.size=size(next.size);snap();c=next;started=true;shown.clear();render();
+    next.size=size(next.size);snap();c=next;started=true;libraryEligible=true;shown.clear();render();
     if($('paste').open)$('paste').close();
     const found=6-c.warnings.filter(w=>w.includes('score not found')).length, n=Object.keys(C.SECTIONS).reduce((t,k)=>t+c[k].length,0);
     $('msg').insertAdjacentHTML('afterbegin',`<li>Imported ${esc(c.name)}: ${found} of 6 ability scores, ${n} traits and actions. Not right? Choose Undo.</li>`);
@@ -234,11 +235,11 @@ for(const id of ['file','file2'])$(id).onchange=e=>{open(e.target.files[0]);e.ta
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];f?open(f):load(e.dataTransfer.getData('text'))});
 addEventListener('paste',e=>{if(e.target.isContentEditable)return;const t=e.clipboardData.getData('text');if(t&&load(t)){e.preventDefault();$('raw').value=''}});
-$('pasteBtn').onclick=()=>{$('pasteRaw').value='';$('pasteErr').textContent='';$('paste').showModal();$('pasteRaw').focus()};
+
 $('go').onclick=()=>{if(load($('raw').value))$('raw').value=''};
 $('pasteGo').onclick=()=>{if(load($('pasteRaw').value)){$('pasteRaw').value=''}};
 $('pasteRaw').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')$('pasteGo').click()});
-const fresh=extra=>{snap();c={...C.blank(),...extra};started=true;shown.clear();render()};
+const fresh=extra=>{snap();c={...C.blank(),...extra};started=true;libraryEligible=false;shown.clear();render()};
 $('sample').onclick=()=>fresh({name:'Ashen Guard',alignment:'lawful neutral',ac:16,armor:'chain shirt, shield',hp:45,hd:'6d8 + 18',cr:'2',abil:{str:16,dex:12,con:16,int:10,wis:11,cha:10},saves:'Con +5',skills:'Athletics +5, Perception +2',senses:'passive Perception 12',languages:'Common',
   actions:[{name:'Multiattack',text:'The guard makes two melee attacks.'},{name:'Longsword',text:'Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) slashing damage.'}]});
 $('lib').addEventListener('beforetoggle',e=>{if(e.newState!=='open')return;
@@ -248,7 +249,7 @@ $('lib').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const {open:id,del}=b.dataset, l=readLib();
   if('new' in b.dataset)fresh();
-  if(id&&l[id]){snap();c=l[id];started=true;shown.clear();render()}
+  if(id&&l[id]){snap();c=l[id];started=true;libraryEligible=true;shown.clear();render()}
   if(del){if(!confirm(`Delete ${l[del].name}? This can’t be undone.`))return;
     delete l[del];try{localStorage.setItem(LIB,JSON.stringify(l))}catch{}
     history=history.filter(x=>x.c.id!==del);$('undo').disabled=!history.length;
@@ -260,7 +261,7 @@ addEventListener('dragenter',()=>{depth++;drag(true)});
 addEventListener('dragleave',()=>{if(--depth<=0){depth=0;drag(false)}});
 addEventListener('drop',()=>{depth=0;drag(false)});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key==='z'&&!e.target.isContentEditable&&e.target.tagName!=='TEXTAREA'){e.preventDefault();$('undo').click()}});
-$('blank').onclick=()=>{snap();c=C.blank();started=true;render()};
+$('blank').onclick=()=>{snap();c=C.blank();started=true;libraryEligible=false;render()};
 $('ed').onchange=e=>{opt.ed=e.target.value;render()};
 $('cols').onchange=e=>{opt.columns=Number(e.target.value)===2?2:1;render()};
 addEventListener('afterprint',()=>{document.title='Creature Converter'});
