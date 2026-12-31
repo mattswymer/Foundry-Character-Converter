@@ -18,7 +18,7 @@ hr{border:0;height:4px;margin:8px 0;background:var(--red);clip-path:polygon(0 0,
 .red{color:var(--red)}p{margin:0 0 7px}table{width:100%;text-align:center;color:var(--red);border-collapse:collapse}
 [contenteditable]:hover{background:#0001}[contenteditable]:empty::after{content:'—';opacity:.4}
 .entry [data-p$=text]{white-space:pre-line}.entry [data-p$=name]{font-weight:700;font-style:italic}
-.add{font:12px system-ui;border-style:dashed;background:none;color:var(--red);margin:4px 4px 0 0}
+.add{font:12px system-ui;border-style:dashed;background:none;color:var(--red);margin:4px 4px 0 0}.remove{font:11px system-ui;padding:1px 5px;margin-left:6px;border-color:#b66;color:#9b2518;background:transparent}.field-tools{margin-top:8px}.field-tools .add{color:#374b61}.entry{position:relative}
 #sheet.v24{--red:#5b160c;background:#f2ead9;border:1px solid #b9a98a;border-radius:8px}.v24 h2{font-size:19px}.v24 th{font-size:12px;font-weight:400}.v24 td{border-bottom:1px solid #b9a98a}
 @media print{:root{--bg:#fff}nav,#msg,#paste,.add{display:none!important}main{margin:0;max-width:none;padding:0}#sheet{box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.entry{break-inside:avoid}}
 </style></head><body>
@@ -44,8 +44,9 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({c,opt}))}catch{}};
 const esc=s=>String(s??'').replace(/[&<>"]/g,m=>`&#${m.charCodeAt(0)};`);
 const E=(p,v)=>`<span contenteditable="plaintext-only" data-p="${p}">${esc(v)}</span>`;
 const hasValue=v=>String(v??'').trim().length>0;
-const row=(label,p,v)=>hasValue(v)?`<div class="red"><b>${label}</b> ${E(p,v)}</div>`:'';
-const paren=(label,av,bv)=>`<div class="red"><b>${label}</b> ${E(av,c[av])}${hasValue(c[bv])?` (${E(bv,c[bv])})`:''}</div>`;
+const visibleFields=new Set();
+const row=(label,p,v)=>hasValue(v)||visibleFields.has(p)?`<div class="red"><b>${label}</b> ${E(p,v)} <button class="remove" data-remove-field="${p}" title="Remove ${label}">×</button></div>`:'';
+const paren=(label,av,bv)=>`<div class="red"><b>${label}</b> ${E(av,c[av])}${hasValue(c[bv])||visibleFields.has(bv)?` (${E(bv,c[bv])} <button class="remove" data-remove-field="${bv}" title="Remove ${label} details">×</button>)`:''}</div>`;
 const m=k=>C.sign(C.mod(c.abil[k]));
 
 function render(){
@@ -61,9 +62,10 @@ function render(){
   h+=`<div class="red"><b>${v24?'CR':'Challenge'}</b> ${E('cr',c.cr)} (${v24?`XP ${C.xp(c.cr)}; PB +${C.pb(c.cr)}`:C.xp(c.cr)+' XP'})</div><hr>`;
   for(const [k,title] of Object.entries(C.SECTIONS)){
     if(c[k].length&&(v24||k!=='traits'))h+=`<h2>${title}</h2>`;
-    h+=c[k].map((e,i)=>`<p class="entry">${E(`${k}.${i}.name`,e.name)}${e.name?'. ':' '}${E(`${k}.${i}.text`,e.text)}</p>`).join('');
+    h+=c[k].map((e,i)=>`<p class="entry">${E(`${k}.${i}.name`,e.name)}${e.name?'. ':' '}${E(`${k}.${i}.text`,e.text)} <button class="remove" data-remove-entry="${k}.${i}" title="Remove ${title.slice(0,-1)}">×</button></p>`).join('');
   }
-  h+=Object.entries(C.SECTIONS).map(([k,t])=>`<button class="add" data-add="${k}">Add to ${t.toLowerCase()}</button>`).join('');
+  h+=Object.entries(C.SECTIONS).map(([k,t])=>`<button class="add" data-add="${k}">Add ${t.toLowerCase()} entry</button>`).join('');
+  h+=`<div class="field-tools"><b>Add statblock field:</b> ${[['saves','Saving Throws'],['skills','Skills'],['vuln','Damage Vulnerabilities'],['resist','Damage Resistances'],['immune','Damage Immunities'],['cimmune','Condition Immunities'],['senses','Senses'],['languages','Languages'],['armor','Armor details'],['hd','Hit Dice']].map(([p,l])=>`<button class="add" data-add-field="${p}">${l}</button>`).join('')}</div>`;
   $('sheet').innerHTML=h;
   $('sheet').className=(v24?'v24':'')+(opt.wide?' wide':'');
   $('ed').value=opt.ed;$('wide').checked=opt.wide;
@@ -83,7 +85,12 @@ $('sheet').addEventListener('focusout',e=>{
   const [k,i,f]=(e.target.dataset.p||'').split('.');
   if(f&&c[k][i]&&!c[k][i].name.trim()&&!c[k][i].text.trim()){c[k].splice(i,1);render()}
 });
-$('sheet').addEventListener('click',e=>{const k=e.target.dataset.add;if(k){c[k].push({name:'New feature',text:'Describe it.'});render()}});
+$('sheet').addEventListener('click',e=>{
+  const k=e.target.dataset.add;if(k){c[k].push({name:'New feature',text:'Describe it.'});render();return}
+  const p=e.target.dataset.addField;if(p){visibleFields.add(p);if(!hasValue(c[p]))c[p]='';render();$('sheet').querySelector(`[data-p=\"${p}\"]`)?.focus();return}
+  const removeField=e.target.dataset.removeField;if(removeField){c[removeField]='';visibleFields.delete(removeField);render();return}
+  const removeEntry=e.target.dataset.removeEntry;if(removeEntry){const [section,index]=removeEntry.split('.');c[section].splice(Number(index),1);render()}
+});
 
 function load(input){
   try{
