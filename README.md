@@ -7,7 +7,7 @@ A browser-based tool for importing, editing, converting, and exporting D&D 5e NP
 - Import creature statblocks from Foundry actor JSON, 5eTools JSON, plain text, Markdown, and PDFs with extractable text.
 - Edit creature names, size, type, alignment, armor class, hit points, speed, ability scores, saves, skills, resistances, immunities, senses, languages, challenge rating, and feature text.
 - Add fields that are absent from the imported statblock, including resistances and immunities.
-- Add and remove Traits, Actions, Bonus Actions, Reactions, and Legendary Actions.
+- Add and remove Traits, Features, Actions, Bonus Actions, Reactions, Legendary Actions, Lair Actions, and Regional Effects.
 - Switch between 2014- and 2024-style statblock presentation.
 - Export or copy Foundry JSON, 5eTools JSON, plain text, Markdown, and Homebrewery-style Markdown.
 - Print a statblock or use the browser's print dialog to save it as a PDF.
@@ -64,6 +64,16 @@ You can run it using a static web server or host it with a static-site service s
 - Formulas requiring unavailable data or unsupported roll syntax are left intact and listed in the import warnings so they can be reviewed.
 - PDF import depends on the PDF containing selectable/extractable text and may need manual cleanup.
 - The 2014/2024 selector changes statblock presentation; it does not automatically rewrite a creature's rules or mechanics from one edition to the other.
+
+## Regression tests
+
+The project includes dependency-free Node.js regression tests for Foundry enricher conversion. Run them with:
+
+```bash
+npm test
+```
+
+GitHub Actions runs the same tests on pushes and pull requests.
 
 ## Project files
 
