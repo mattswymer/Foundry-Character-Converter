@@ -40,6 +40,8 @@ const REF_NAMES={difficultterrain:"Difficult Terrain",halfcover:"Half Cover",thr
   healing:"Healing",temphp:"Temporary Hit Points",temp:"Temporary Hit Points"};
 const ABILITY_NAMES={str:"Strength",strength:"Strength",dex:"Dexterity",dexterity:"Dexterity",con:"Constitution",constitution:"Constitution",int:"Intelligence",intelligence:"Intelligence",wis:"Wisdom",wisdom:"Wisdom",cha:"Charisma",charisma:"Charisma"};
 const SKILL_NAMES={acr:["Acrobatics","dex"],ani:["Animal Handling","wis"],arc:["Arcana","int"],ath:["Athletics","str"],dec:["Deception","cha"],his:["History","int"],ins:["Insight","wis"],itm:["Intimidation","cha"],inv:["Investigation","int"],med:["Medicine","wis"],nat:["Nature","int"],prc:["Perception","wis"],prf:["Performance","cha"],per:["Persuasion","cha"],rel:["Religion","int"],slt:["Sleight of Hand","dex"],ste:["Stealth","dex"],sur:["Survival","wis"]};
+const TOOL_NAMES={alchemist:"Alchemist's Supplies",bagpipes:"Bagpipes",brewer:"Brewer's Supplies",calligrapher:"Calligrapher's Supplies",card:"Playing Card Set",carpenter:"Carpenter's Tools",cartographer:"Cartographer's Tools",chess:"Chess Set",cobbler:"Cobbler's Tools",cook:"Cook's Utensils",dice:"Dice Set",disg:"Disguise Kit",drum:"Drum",dulcimer:"Dulcimer",forg:"Forgery Kit",glassblower:"Glassblower's Tools",herb:"Herbalism Kit",horn:"Horn",jeweler:"Jeweler's Tools",leatherworker:"Leatherworker's Tools",mason:"Mason's Tools",navg:"Navigator's Tools",painter:"Painter's Supplies",panflute:"Pan Flute",pois:"Poisoner's Kit",potter:"Potter's Tools",shawm:"Shawm",smith:"Smith's Tools",thief:"Thieves' Tools",tinker:"Tinker's Tools",weaver:"Weaver's Tools",woodcarver:"Woodcarver's Tools"};
+const VEHICLE_NAMES={water:"Water Vehicles",land:"Land Vehicles",air:"Air Vehicles"};
 const LANGUAGE_NAMES={common:"Common",sign:"Common Sign Language",draconic:"Draconic",dwarvish:"Dwarvish",elvish:"Elvish",giant:"Giant",gnomish:"Gnomish",goblin:"Goblin",halfling:"Halfling",orc:"Orc",aarakocra:"Aarakocra",abyssal:"Abyssal",celestial:"Celestial",deep:"Deep Speech",druidic:"Druidic",gith:"Gith",gnoll:"Gnoll",infernal:"Infernal",primordial:"Primordial",aquan:"Aquan",auran:"Auran",ignan:"Ignan",terran:"Terran",sylvan:"Sylvan",cant:"Thieves' Cant",undercommon:"Undercommon"};
 const getActivities=item=>Object.values(item?.system?.activities||{});
 const getItemId=item=>item?._id||item?.id;
@@ -265,6 +267,9 @@ const enrichCheckSave=(cmd,raw,actor,item)=>{
   if(ability)ability=ability.toLowerCase().split("/").map(x=>x.slice(0,3)).join(" or ");
   let skills=String(named.skill||"").split("/").filter(Boolean);
   if(!skills.length)skills=rest.map(x=>x.toLowerCase()).filter(x=>SKILL_NAMES[x]||Object.values(SKILL_NAMES).some(v=>v[0].toLowerCase()===x));
+  const tools=String(named.tool||"").split("/").filter(Boolean);
+  const vehicles=String(named.vehicle||"").split("/").filter(Boolean);
+  if(!skills.length&&!tools.length&&!vehicles.length&&activity?.check?.associated?.length)skills=activity.check.associated;
   const dcRaw=named.dc||rest.find(x=>/^\d+$/.test(x));
   const resolvedDc=dcRaw?resolveFormula(dcRaw,actor,item,activity):null;
   let dc=resolvedDc??activity?.save?.dc?.formula??activity?.check?.dc?.formula??null;
@@ -278,15 +283,17 @@ const enrichCheckSave=(cmd,raw,actor,item)=>{
     const full=cmd==="concentration"?"Concentration":label;
     return (dc!==null&&dc!==undefined&&dc!==""?"DC "+dc+" ":"")+full+(fmt==="long"?" saving throw":"");
   }
-  const TOOL_NAMES={alchemist:"Alchemist's Supplies",bagpipes:"Bagpipes",brewer:"Brewer's Supplies",calligrapher:"Calligrapher's Supplies",card:"Playing Card Set",carpenter:"Carpenter's Tools",cartographer:"Cartographer's Tools",chess:"Chess Set",cobbler:"Cobbler's Tools",cook:"Cook's Utensils",dice:"Dice Set",disg:"Disguise Kit",drum:"Drum",dulcimer:"Dulcimer",forg:"Forgery Kit",glassblower:"Glassblower's Tools",herb:"Herbalism Kit",horn:"Horn",jeweler:"Jeweler's Tools",leatherworker:"Leatherworker's Tools",mason:"Mason's Tools",navg:"Navigator's Tools",painter:"Painter's Supplies",panflute:"Pan Flute",pois:"Poisoner's Kit",potter:"Potter's Tools",shawm:"Shawm",smith:"Smith's Tools",thief:"Thieves' Tools",tinker:"Tinker's Tools",weaver:"Weaver's Tools",woodcarver:"Woodcarver's Tools"};
   const labels=skills.map(s=>SKILL_NAMES[s]?.[0]||TOOL_NAMES[s]||Object.values(SKILL_NAMES).find(v=>v[0].toLowerCase()===s)?.[0]||s);
+  const toolLabels=tools.map(t=>TOOL_NAMES[t]||t),vehicleLabels=vehicles.map(v=>VEHICLE_NAMES[v]||v);
   if(!ability&&skills[0])ability=SKILL_NAMES[skills[0]]?.[1]||"";
   const abLabel=ABILITY_NAMES[ability]||"";
   if(!abLabel&&!labels.length)return null;
-  const name=abLabel+(labels.length?" ("+labels.join(", ")+")":"");
+  const proficiencies=[...labels,...(cmd==="tool"?toolLabels:[]),...vehicleLabels];
+  const name=abLabel+(proficiencies.length?" ("+proficiencies.join(", ")+")":"");
   const fmt=named.format|| (rest.includes("long")?"long":"short");
   if(named.passive==="true"||rest.includes("passive"))return (dc?"DC "+dc+" ":"")+"passive "+name+(labels.length?" score":"");
-  return (dc?"DC "+dc+" ":"")+name+(fmt==="long"?" check":"");
+  const using=cmd!=="tool"&&toolLabels.length?" using "+toolLabels.join(", "):"";
+  return (dc?"DC "+dc+" ":"")+name+(fmt==="long"?" check":"")+using;
 };
 const spellcastingText=actor=>{
   const spells=(actor?.items||[]).filter(i=>i.type==="spell").sort((a,b)=>(a.system?.level||0)-(b.system?.level||0)||a.name.localeCompare(b.name));
@@ -374,7 +381,7 @@ export function resolveEnrichers(html, actor, ownerItem) {
     const lower=cmd.toLowerCase();
     if(lower==="attack")return enrichAttack(args,actor,ownerItem)||m;
     if(lower==="damage"||lower==="heal")return enrichDamage(lower,args,actor,ownerItem)||m;
-    if(["save","check","skill","tool","concentration"].includes(lower))return enrichCheckSave(lower==="skill"||lower==="tool"?"check":lower,args,actor,ownerItem)||m;
+    if(["save","check","skill","tool","concentration"].includes(lower))return enrichCheckSave(lower,args,actor,ownerItem)||m;
     if(lower==="r"||lower==="roll"){
       const {named,rest}=tokenizeOptions(args),formula=named.formula||rest.filter(x=>!["average","extended"].includes(x)).join(" ");
       const resolved=resolveFormula(formula,actor,ownerItem,null);if(resolved===null)return m;
