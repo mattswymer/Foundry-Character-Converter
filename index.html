@@ -207,7 +207,7 @@ $('undo').onclick=()=>{const h=history.pop();if(!h)return;({c,started,libraryEli
 function load(input){
   try{
     const t=input.trim();let next;
-    if(t.startsWith('{')){const j=JSON.parse(t), a=j.actor||j;
+    if(t.startsWith('{')&&!t.startsWith('{{')){const j=JSON.parse(t), a=j.actor||j;
       if(!a.system&&!a.monster&&!a.str)throw Error('this JSON is not a creature');
       if(a.monster?.length>1){const all=a.monster.filter(x=>!x._copy).map(x=>C.from5e(x));
         next=all[0];store(all);next.warnings.push(`${all.length} creatures added to your Library.`)}
