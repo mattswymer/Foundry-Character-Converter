@@ -411,7 +411,7 @@ export function resolveEnrichers(html, actor, ownerItem) {
     return found?.name||m;
   });
   out=out.replace(/@(?:Item|item)\[([^\]]+)\](?:\{([^}]*)\})?/g,(m,uuid,label)=>{
-    if(label)return label;const found=items.find(i=>getItemId(i)===uuid.split(".").pop());return found?.name||uuid;
+    if(label)return label;const found=items.find(i=>getItemId(i)===uuid.split(".").pop());return found?.name||m;
   });
   out=out.replace(/@(\w+)\[([^\]]+)\](?:\{([^}]*)\})?/g,(m,kind,ref,label)=>{
     const found=items.find(i=>getItemId(i)===ref.split(".").pop());
