@@ -175,7 +175,7 @@ $('sheet').addEventListener('focusout',e=>{
   history.push({c:before.c,started:true});$('undo').disabled=false;
   if(p==='size'){c.size=size(c.size,before.c.size);e.target.textContent=c.size;save()}\n  if(libraryEligible)store([c]);
   const [k,i,f]=p.split('.');
-  if(f&&c[k][i]&&!has(c[k][i].name)&&!has(c[k][i].text)){c[k].splice(i,1);render()}
+  if(f&&c[k][i]&&!has(c[k][i].name)&&!has(c[k][i].text)){c[k].splice(i,1);render();if(libraryEligible)store([c])}
   else if(FIELDS[p]&&!has(e.target.textContent)){shown.delete(p);render()}
 });
 $('sheet').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.p&&!e.target.dataset.p.endsWith('text')){e.preventDefault();e.target.blur()}});
