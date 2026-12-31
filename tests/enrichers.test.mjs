@@ -205,13 +205,13 @@ test("combined melee-or-ranged attacks and multiple damage parts resolve", () =>
     }
   };
   assert.equal(resolveEnrichers(arcaneBurst.system.description.value, actor, arcaneBurst),
-    "Melee or Ranged Spell Attack Roll: +10, reach 5 ft or range 150 ft. Hit: 27 (4d10 + 5) force damage");
+    "Melee or Ranged Attack Roll: +10, reach 5 ft or range 150 ft. Hit: 27 (4d10 + 5) force damage");
 
   const longbow = {
     _id: "longbow", name: "Longbow", type: "weapon",
     system: {
       type: { value: "martialR" },
-      range: { value: 150, long: 600, reach: 5, units: "ft" },
+      range: { value: 150, long: 600, units: "ft" },
       damage: { base: { number: 1, denomination: 8, types: ["piercing"] } },
       activities: {
         shot: {
