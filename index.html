@@ -31,15 +31,19 @@ nav{position:sticky;top:0;z-index:2}button:disabled{opacity:.4}
 @media print{.remove,[popover],#start{display:none!important}}
 html.drag::after{content:'Drop to import';position:fixed;inset:8px;z-index:9;display:grid;place-items:center;border:4px dashed #3b82c4;border-radius:12px;background:#3b82c433;font-size:24px;font-weight:700;pointer-events:none}
 #lib{max-height:70vh;overflow:auto;min-width:240px}
+dialog{width:min(640px,92vw);box-sizing:border-box;background:var(--ui);color:var(--ink);border:1px solid #8896a0;border-radius:12px;padding:20px}dialog::backdrop{background:#0008}#pasteRaw{min-height:40vh}#pasteErr:empty{display:none}
 </style></head><body>
 <nav>
 <label class="btn">Import<input class="sr" id="file" type="file" accept=".json,.txt,.md,.pdf"></label>
-<button id="undo" disabled>Undo</button><button popovertarget="paste">Paste Text</button>
+<button id="undo" disabled>Undo</button><button id="pasteBtn">Paste text</button>
 <select id="ed" aria-label="Statblock style"><option value="14">2014</option><option value="24">2024</option></select>
 <button popovertarget="lib">Library</button><button popovertarget="add">Add</button><button popovertarget="out">Export</button>
 </nav>
 <div id="out" popover></div><div id="add" popover></div><div id="lib" popover></div>
-<div id="paste" popover><h2>Paste a statblock</h2><textarea id="pasteRaw" aria-label="Paste statblock text" placeholder="Paste D&D Beyond, Markdown, or plain-text statblock content here"></textarea><p><button id="pasteGo">Import pasted text</button></p></div>
+<dialog id="paste" aria-labelledby="pasteTitle"><h2 id="pasteTitle">Paste a statblock</h2>
+<p>Pasting imports right away. If you type instead, choose Import.</p>
+<textarea id="pasteRaw" aria-label="Statblock text" placeholder="D&amp;D Beyond, Homebrewery, Markdown, plain text or JSON"></textarea><p id="pasteErr" role="alert"></p>
+<form method="dialog"><button type="button" id="pasteGo">Import</button> <button>Cancel</button></form></dialog>
 <main>
 <ul id="msg" aria-live="polite"></ul>
 <section id="start"><h2>Drop a statblock here, or paste one</h2><p>Foundry, 5eTools, Homebrewery, Markdown, plain text or PDF</p>
@@ -145,8 +149,12 @@ function load(input){
         next=all[0];store(all);next.warnings.push(`${all.length} creatures added to your Library.`)}
       else next=a.system?C.fromFoundry(a):C.from5e(a)}
     else{if(!/\b(armor class|AC|hit points|HP)\b/i.test(t))throw Error('no Armor Class or Hit Points found');next=C.fromText(t)}
-    next.size=size(next.size);snap();c=next;started=true;shown.clear();render();return true;
-  }catch(err){$('msg').innerHTML=`<li>Couldn’t import: ${esc(err.message)}.</li>`;return false}
+    next.size=size(next.size);snap();c=next;started=true;shown.clear();render();
+    if($('paste').open)$('paste').close();
+    const found=6-c.warnings.filter(w=>w.includes('score not found')).length, n=Object.keys(C.SECTIONS).reduce((t,k)=>t+c[k].length,0);
+    $('msg').insertAdjacentHTML('afterbegin',`<li>Imported ${esc(c.name)}: ${found} of 6 ability scores, ${n} traits and actions. Not right? Choose Undo.</li>`);
+    return true;
+  }catch(err){$('pasteErr').textContent=`Couldn’t import: ${err.message}.`;$('msg').innerHTML=`<li>Couldn’t import: ${esc(err.message)}.</li>`;return false}
 }
 async function pdfText(file){
   const base='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/';
@@ -166,8 +174,9 @@ for(const id of ['file','file2'])$(id).onchange=e=>{open(e.target.files[0]);e.ta
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];f?open(f):load(e.dataTransfer.getData('text'))});
 addEventListener('paste',e=>{if(e.target.isContentEditable)return;const t=e.clipboardData.getData('text');if(t&&load(t)){e.preventDefault();$('raw').value=''}});
+$('pasteBtn').onclick=()=>{$('pasteRaw').value='';$('pasteErr').textContent='';$('paste').showModal();$('pasteRaw').focus()};
 $('go').onclick=()=>{if(load($('raw').value))$('raw').value=''};
-$('pasteGo').onclick=()=>{if(load($('pasteRaw').value)){$('pasteRaw').value='';$('paste').hidePopover()}};
+$('pasteGo').onclick=()=>{if(load($('pasteRaw').value)){$('pasteRaw').value=''}};
 $('pasteRaw').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')$('pasteGo').click()});
 const fresh=extra=>{snap();c={...C.blank(),...extra};started=true;shown.clear();render()};
 $('sample').onclick=()=>fresh({name:'Ashen Guard',alignment:'lawful neutral',ac:16,armor:'chain shirt, shield',hp:45,hd:'6d8 + 18',cr:'2',abil:{str:16,dex:12,con:16,int:10,wis:11,cha:10},saves:'Con +5',skills:'Athletics +5, Perception +2',senses:'passive Perception 12',languages:'Common',

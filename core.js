@@ -143,8 +143,10 @@ export function fromText(raw) {
   const c=blank();
   const lines=raw.replace(/\{\{[^\n]*|\}\}/g,'').replace(/::/g,' ').replace(/[−–]/g,'-').replace(/[*_>#]/g,'').split(/\r?\n/)
     .map(l=>l.replace(/\|/g,' ').trim()).filter(l=>l&&!/^[:\- ]+$/.test(l));
+  // Drop D&D Beyond column headings and footer lines.
+  for(let i=lines.length-1;i>=0;i--) if(/^((mod|save)(\s+(mod|save))*|proficiency bonus:? *\+?\d+|(habitat|treasure|environment|source):.*)$/i.test(lines[i])) lines.splice(i,1);
   const text=lines.join('\n'); c.name=lines[0]||c.name;
-  const head=text.match(/^(Tiny|Small|Medium|Large|Huge|Gargantuan) ([^,\n]+), *(.+)$/im);
+  const head=text.match(/^(Tiny|Small|Medium|Large|Huge|Gargantuan)(?: or (?:Small|Medium))? ([^,\n]+), *(.+)$/im);
   if(head) [,c.size,c.type,c.alignment]=head;
   const fields={ac:'Armor Class|AC',hp:'Hit Points|HP',speed:'Speed',saves:'Saving Throws',skills:'Skills',vuln:'(?:Damage )?Vulnerabilities',resist:'(?:Damage )?Resistances',cimmune:'Condition Immunities',immune:'(?:Damage )?Immunities',senses:'Senses',languages:'Languages',cr:'Challenge|CR'};
   let last=0;
@@ -169,8 +171,9 @@ export function fromText(raw) {
     else c.warnings.push(k.toUpperCase() + ' score not found.');
   });
   if (!c.saves && Object.keys(saveMap).length) {
-    c.saves = AB.filter(k => saveMap[k] !== undefined)
-      .map(k => k.toUpperCase() + ' ' + saveMap[k]).join(', ');
+    // Only proficient saves differ from the ability modifier.
+    c.saves = AB.filter(k => saveMap[k] !== undefined && Number(saveMap[k]) !== mod(Number(abilityMap[k])))
+      .map(k => cap(k) + ' ' + saveMap[k]).join(', ');
   }
   let sec='traits',cur;
   for(const l of lines.slice(last+1)){
