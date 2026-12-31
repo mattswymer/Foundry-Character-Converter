@@ -32,8 +32,8 @@ const DAMAGE_TYPES=["acid","bludgeoning","cold","fire","force","lightning","necr
 const REF_NAMES={difficultterrain:"Difficult Terrain",halfcover:"Half Cover",threequarterscover:"Three-Quarters Cover",totalcover:"Total Cover",
   blinded:"Blinded",charmed:"Charmed",deafened:"Deafened",exhaustion:"Exhaustion",frightened:"Frightened",grappled:"Grappled",incapacitated:"Incapacitated",invisible:"Invisible",paralyzed:"Paralyzed",petrified:"Petrified",poisoned:"Poisoned",prone:"Prone",restrained:"Restrained",stunned:"Stunned",unconscious:"Unconscious",
   acid:"Acid",bludgeoning:"Bludgeoning",cold:"Cold",fire:"Fire",force:"Force",lightning:"Lightning",necrotic:"Necrotic",piercing:"Piercing",poison:"Poison",psychic:"Psychic",radiant:"Radiant",slashing:"Slashing",thunder:"Thunder",
-  str:"Strength",dex:"Dexterity",con:"Constitution",int:"Intelligence",wis:"Wisdom",cha:"Charisma",
-  acr:"Acrobatics",ani:"Animal Handling",arc:"Arcana",ath:"Athletics",dec:"Deception",his:"History",ins:"Insight",itm:"Intimidation",inv:"Investigation",med:"Medicine",nat:"Nature",prc:"Perception",prf:"Performance",per:"Persuasion",rel:"Religion",slt:"Sleight of Hand",ste:"Stealth",sur:"Survival",
+  str:"Strength",strength:"Strength",dex:"Dexterity",dexterity:"Dexterity",con:"Constitution",constitution:"Constitution",int:"Intelligence",intelligence:"Intelligence",wis:"Wisdom",wisdom:"Wisdom",cha:"Charisma",charisma:"Charisma",
+  acr:"Acrobatics",acrobatics:"Acrobatics",ani:"Animal Handling",animalhandling:"Animal Handling",arc:"Arcana",arcana:"Arcana",ath:"Athletics",athletics:"Athletics",dec:"Deception",deception:"Deception",his:"History",history:"History",ins:"Insight",insight:"Insight",itm:"Intimidation",intimidation:"Intimidation",inv:"Investigation",investigation:"Investigation",med:"Medicine",medicine:"Medicine",nat:"Nature",nature:"Nature",prc:"Perception",perception:"Perception",prf:"Performance",performance:"Performance",per:"Persuasion",persuasion:"Persuasion",rel:"Religion",religion:"Religion",slt:"Sleight of Hand",sleightofhand:"Sleight of Hand",ste:"Stealth",stealth:"Stealth",sur:"Survival",survival:"Survival",
   aberration:"Aberration",beast:"Beast",celestial:"Celestial",construct:"Construct",dragon:"Dragon",elemental:"Elemental",fey:"Fey",fiend:"Fiend",giant:"Giant",humanoid:"Humanoid",monstrosity:"Monstrosity",ooze:"Ooze",plant:"Plant",undead:"Undead",
   cone:"Cone",cube:"Cube",sphere:"Sphere",square:"Square",line:"Line",concentration:"Concentration",material:"Material",ritual:"Ritual",somatic:"Somatic",verbal:"Verbal",vocal:"Verbal",
   abj:"Abjuration",abjuration:"Abjuration",conj:"Conjuration",conjuration:"Conjuration",div:"Divination",divination:"Divination",enc:"Enchantment",enchantment:"Enchantment",evo:"Evocation",evocation:"Evocation",ill:"Illusion",illusion:"Illusion",nec:"Necromancy",necromancy:"Necromancy",trs:"Transmutation",transmutation:"Transmutation",
@@ -424,9 +424,10 @@ export function resolveEnrichers(html, actor, ownerItem) {
   out=out.replace(/\[\[language\s+([^\]]+)\]\](?:\{([^}]*)\})?/gi,(m,id,label)=>label||LANGUAGE_NAMES[id.trim().toLowerCase()]||cap(id.trim()));
   out=out.replace(/&(?:amp;)?Reference\[([^\]]+)\](?:\{([^}]*)\})?/gi,(m,body,label)=>{
     if(label)return label;
-    const explicit=body.match(/(?:condition|rule|ability|skill|damage|type|area|creatureType)=("([^"]+)"|'([^']+)'|([^\s]+))/i);
-    const key=explicit?(explicit[2]||explicit[3]||explicit[4]):body.replace(/\s+apply=false/i,"").trim();
+    const explicit=body.match(/(condition|rule|ability|skill|damage|type|area|areaTargetType|creatureType|spellSchool|component|spellTag)=("([^"]+)"|'([^']+)'|([^\s]+))/i);
+    const category=explicit?.[1]?.toLowerCase(),key=explicit?(explicit[3]||explicit[4]||explicit[5]):body.replace(/\s+apply=false/i,"").trim();
     const normalized=key.toLowerCase().replace(/[^a-z]/g,"");
+    if(category==="spellschool"&&normalized==="con")return "Conjuration";
     return REF_NAMES[normalized]||key.replace(/^\w/,x=>x.toUpperCase());
   });
   out=out.replace(/@UUID\[([^\]]+)\](?:\{([^}]*)\})?/gi,(m,uuid,label)=>{
