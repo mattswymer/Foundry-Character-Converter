@@ -366,8 +366,8 @@ const spellcastingText=actor=>{
 export function resolveEnrichers(html, actor, ownerItem) {
   const items=actor?.items||[];
   let out=String(html||"");
-  out=out.replace(/<p>\s*\[\[\/spellcasting(?:\s+([^\]]+))?\]\]\s*<\/p>/gi,()=>{const text=spellcastingText(actor);return text?"<p>"+text.replace(/\n/g,"</p><p>")+"</p>":"";});
-  out=out.replace(/\[\[\/spellcasting(?:\s+([^\]]+))?\]\]/gi,()=>spellcastingText(actor)||"");
+  out=out.replace(/<p>\s*\[\[\/spellcasting(?:\s+([^\]]+))?\]\]\s*<\/p>/gi,m=>{const text=spellcastingText(actor);return text?"<p>"+text.replace(/\n/g,"</p><p>")+"</p>":m;});
+  out=out.replace(/\[\[\/spellcasting(?:\s+([^\]]+))?\]\]/gi,m=>spellcastingText(actor)||m);
   out=out.replace(/\[\[(lookup)\s+([^\]]+)\]\](?:\{([^}]*)\})?/gi,(m,cmd,args,label)=>{
     const parsed=tokenizeOptions(args),path=parsed.rest[0]||"",activity=parsed.named.activity?getActivities(ownerItem).find(a=>(a._id||a.id)===parsed.named.activity):null;
     let value=resolvePath(path,actor,ownerItem,activity);
@@ -392,7 +392,7 @@ export function resolveEnrichers(html, actor, ownerItem) {
       const parsed=tokenizeOptions(args),ref=parsed.rest.join(" ").replace(/^@/,""),id=ref.split(".").pop();
       const found=items.find(i=>getItemId(i)===id||i.name.toLowerCase()===ref.toLowerCase());
       const linked=items.flatMap(owner=>getActivities(owner).map(a=>({owner,a}))).find(x=>x.a.spell?.uuid===ref||x.a.spell?.uuid?.endsWith("."+id));
-      return found?.name||linked?.a?.name||label||ref;
+      return found?.name||linked?.a?.name||label||m;
     }
     if(lower==="award")return args.replace(/^\s*/,"").replace(/\s+/g," ");
     return m;
@@ -408,7 +408,7 @@ export function resolveEnrichers(html, actor, ownerItem) {
   out=out.replace(/@UUID\[([^\]]+)\](?:\{([^}]*)\})?/gi,(m,uuid,label)=>{
     if(label)return label;
     const id=uuid.split(".").pop(),found=items.find(i=>getItemId(i)===id);
-    return found?.name||uuid;
+    return found?.name||m;
   });
   out=out.replace(/@(?:Item|item)\[([^\]]+)\](?:\{([^}]*)\})?/g,(m,uuid,label)=>{
     if(label)return label;const found=items.find(i=>getItemId(i)===uuid.split(".").pop());return found?.name||uuid;
