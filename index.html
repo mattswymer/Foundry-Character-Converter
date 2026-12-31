@@ -102,7 +102,7 @@ const has=v=>String(v??'').trim()!=='';
 const m=k=>C.sign(C.mod(c.abil[k]));
 const FIELDS={armor:'Armor details',hd:'Hit Dice',speed:'Speed',saves:'Saving Throws',skills:'Skills',vuln:'Damage Vulnerabilities',resist:'Damage Resistances',immune:'Damage Immunities',cimmune:'Condition Immunities',senses:'Senses',languages:'Languages'};
 let started=!!localStorage.getItem(KEY), libraryEligible=!!localStorage.getItem(KEY), history=[], shown=new Set();
-const snap=()=>{history.push({c:structuredClone(c),started,libraryEligible});if(history.length>30)history.shift();$('undo').disabled=false};
+const snap=()=>{history.push({c:structuredClone(c),started,libraryEligible});if(history.length>30)history.shift();libraryEligible=true;$('undo').disabled=false};
 const row=p=>has(c[p])||shown.has(p)?`<div class="red"><b>${FIELDS[p]}</b> ${E(p,c[p])}</div>`:'';
 const extra=p=>has(c[p])||shown.has(p)?` (${E(p,c[p])})`:'';
 const saveOf=k=>c.saves.match(new RegExp('\\b'+k+'[a-z]*\\s*([+-]\\d+)','i'))?.[1]??m(k);
