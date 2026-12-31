@@ -173,7 +173,8 @@ $('sheet').addEventListener('input',e=>{
 $('sheet').addEventListener('focusout',e=>{
   const p=e.target.dataset.p;if(!p||!before||e.target.textContent===before.text)return;
   history.push({c:before.c,started:true});$('undo').disabled=false;
-  if(p==='size'){c.size=size(c.size,before.c.size);e.target.textContent=c.size;save()}\n  if(libraryEligible)store([c]);
+  if(p==='size'){c.size=size(c.size,before.c.size);e.target.textContent=c.size;save()}
+  if(libraryEligible)store([c]);
   const [k,i,f]=p.split('.');
   if(f&&c[k][i]&&!has(c[k][i].name)&&!has(c[k][i].text)){c[k].splice(i,1);render();if(libraryEligible)store([c])}
   else if(FIELDS[p]&&!has(e.target.textContent)){shown.delete(p);render()}
