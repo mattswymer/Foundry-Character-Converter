@@ -28,12 +28,12 @@ const actor = {
       movement: { speeds: { walk: 30 } }
     },
     abilities: {
-      str: { value: 8, proficient: 0 },
-      dex: { value: 16, proficient: 1 },
-      con: { value: 14, proficient: 0 },
-      int: { value: 11, proficient: 0 },
-      wis: { value: 17, proficient: 0 },
-      cha: { value: 20, proficient: 1 }
+      str: { value: 8, mod: null, proficient: 0 },
+      dex: { value: 16, mod: null, proficient: 1 },
+      con: { value: 14, mod: null, proficient: 0 },
+      int: { value: 11, mod: null, proficient: 0 },
+      wis: { value: 17, mod: null, proficient: 0 },
+      cha: { value: 20, mod: null, proficient: 1 }
     },
     traits: {
       size: "med",
