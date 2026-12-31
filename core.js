@@ -271,8 +271,8 @@ const enrichAttack=(raw,actor,item)=>{
   const ranged=modeHint?["ranged","thrown"].includes(modeHint):activity?.attack?.type?.value==="ranged"||["simpleR","martialR","naturalR","firearm"].includes(item?.system?.type?.value);
   const classification=activity?.attack?.type?.classification|| (item?.type==="weapon"?"weapon":"spell");
   const mode=named.attackMode||rest.find(x=>["melee","ranged","thrown"].includes(x.toLowerCase()))||(ranged?"ranged":"melee");
-  const reach=activity?.range?.value??item?.system?.range?.reach??(ranged?null:5);
-  const range=activity?.range?.value??item?.system?.range?.value;
+  const reach=ranged?null:(item?.system?.range?.reach??(activity?.attack?.type?.value==="melee"?activity?.range?.value:null)??5);
+  const range=ranged?(item?.system?.range?.value??activity?.range?.value):null;
   const unit=activity?.range?.units||item?.system?.range?.units||"ft";
   const target=activity?.target?.affects?.special||((activity?.target?.affects?.count||"1")+" target");
   const fmt=named.format|| (rest.includes("extended")?"extended":"short");
