@@ -253,7 +253,7 @@ const enrichDamage=(cmd,raw,actor,item)=>{
       .replace(/-\s*-\s*(\d+(?:\.\d+)?)/g," + $1")
       .replace(/\s*\+\s*/g," + ").replace(/\s*-\s*/g," - ")
       .replace(/\s+/g," ").trim();
-    const avg=named.average===undefined?rest.includes("average"):!["false","0"].includes(String(named.average).toLowerCase());
+    const avg=named.average===undefined?!rest.includes("noaverage"):!["false","0"].includes(String(named.average).toLowerCase());
     const customAverage=Number(named.average);
     const av=avg?(Number.isFinite(customAverage)&&named.average!==""?customAverage:average(formula)):null;
     const types=(p.types||[]).flatMap(t=>String(t).split(/[\/|]/)).filter(Boolean);
@@ -503,6 +503,16 @@ export function resolveEnrichers(html, actor, ownerItem) {
       return found?.name||linked?.a?.name||label||m;
     }
     return m;
+  });
+  out=out.replace(/\[\[([^\]/][^\]]*)\]\]/g,(m,formula)=>{
+    const resolved=resolveFormula(formula,actor,ownerItem,null);
+    if(resolved===null)return m;
+    const value=calculateFlatFormula(resolved);
+    return value===null?resolved:String(value);
+  });
+  out=out.replace(/@([A-Za-z0-9_.]+)/g,(m,path)=>{
+    const value=resolvePath("@"+path,actor,ownerItem,null);
+    return value===undefined||value===null?m:String(value);
   });
   out=out.replace(/\[\[language\s+([^\]]+)\]\](?:\{([^}]*)\})?/gi,(m,id,label)=>label||LANGUAGE_NAMES[id.trim().toLowerCase()]||cap(id.trim()));
   out=out.replace(/&(?:amp;)?Reference\[([^\]]+)\](?:\{([^}]*)\})?/gi,(m,body,label)=>{
