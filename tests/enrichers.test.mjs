@@ -81,6 +81,34 @@ const mace = {
     description: { value: "[[/attack extended]]. [[/damage extended]]." }
   }
 };
+const shortsword = {
+  _id: "shortsword", name: "Shortsword", type: "weapon",
+  system: {
+    type: { value: "simpleM" }, properties: ["fin", "lgt"],
+    range: { reach: 5, units: "ft" },
+    damage: { base: { number: 1, denomination: 6, types: ["piercing"] } },
+    activities: {
+      attack: {
+        _id: "attack", type: "attack",
+        attack: { ability: "", type: { value: "melee", classification: "weapon" } },
+        range: { value: 5, units: "ft" },
+        target: { affects: { count: "1" } },
+        damage: { includeBase: true, parts: [] }
+      }
+    },
+    description: { value: "[[/attack extended]]. [[/damage extended]]." }
+  }
+};
+const healingFeature = {
+  _id: "healing", name: "Healing", type: "feat",
+  system: {
+    type: { value: "monster" },
+    activities: {
+      heal: { _id: "heal", type: "heal", healing: { parts: [{ number: 2, denomination: 8, types: ["healing"] }] } }
+    },
+    description: { value: "[[/heal extended]]" }
+  }
+};
 const taunt = {
   _id: "taunt", name: "Taunt", type: "feat",
   system: {
@@ -128,7 +156,7 @@ const unknown = {
   _id: "unknown", name: "Unmapped Feature", type: "feat",
   system: { type: { value: "monster" }, description: { value: "Unknown: [[/not-a-real-enricher]]." }, activities: {} }
 };
-actor.items.push(shortbow, mace, taunt, mantle, cachedCommand, innateCommand, charmPerson, spellcasting, unknown);
+actor.items.push(shortbow, mace, shortsword, healingFeature, taunt, mantle, cachedCommand, innateCommand, charmPerson, spellcasting, unknown);
 
 test("weapon activity enrichers calculate attack, range, and base damage", () => {
   assert.equal(
@@ -141,6 +169,16 @@ test("weapon damage uses the correct ability modifier", () => {
   assert.equal(
     resolveEnrichers(mace.system.description.value, actor, mace),
     "Melee Weapon Attack: +3 to hit, reach 5 ft, one target. Hit: 2d6 - 1 bludgeoning damage."
+  );
+  assert.equal(
+    resolveEnrichers(shortsword.system.description.value, actor, shortsword),
+    "Melee Weapon Attack: +7 to hit, reach 5 ft, one target. Hit: 1d6 + 3 piercing damage."
+  );
+});
+test("healing activity enrichers become readable healing text", () => {
+  assert.equal(
+    resolveEnrichers(healingFeature.system.description.value, actor, healingFeature),
+    "Healing: 2d8 healing"
   );
 });
 
