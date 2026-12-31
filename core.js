@@ -414,7 +414,13 @@ const spellcastingText=actor=>{
     const lines=["The "+(actor.name||"creature")+" casts one of the following spells, using "+label+" as the spellcasting ability (spell save DC "+dc+", "+hit+" to hit):"];
     for(const [level,names] of [...groups].sort((x,y)=>x[0]-y[0])){
       let slot="";
-      if(level>0){const data=actor.system?.spells?.["spell"+level];if(data?.max)slot=" ("+(data.value??data.max)+"/"+data.max+" slots)";}
+      if(level>0){
+        const entries=slotSpells.filter(s=>Number(s.system?.level||0)===level);
+        const pact=entries.some(s=>s.system?.method==="pact");
+        const data=pact?actor.system?.spells?.pact:actor.system?.spells?.["spell"+level];
+        const maximum=Number(data?.max),remaining=Number(data?.value??maximum);
+        if(data&&(!pact||data.level==null||Number(data.level)===level)&&maximum>0&&Number.isFinite(remaining))slot=" ("+remaining+"/"+maximum+" slots)";
+      }
       const ordinal=level===1?"1st":level===2?"2nd":level===3?"3rd":level+"th";
       lines.push((level===0?"Cantrips (at will)":ordinal+" level"+slot)+": "+names.join(", "));
     }
