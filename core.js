@@ -554,7 +554,7 @@ export function fromFoundry(a) {
   c.type=(det.type?.value||det.type?.custom||'creature')+(det.type?.subtype?` (${det.type.subtype})`:'');
   c.alignment=(det.alignment||'unaligned').toLowerCase();
   c.saves=AB.filter(k=>s.abilities?.[k]?.proficient).map(k=>`${cap(k)} ${sign(mod(c.abil[k])+Math.floor(P*s.abilities[k].proficient))}`).join(', ');
-  const bonus=(k)=>{const v=s.skills?.[k]||{};return mod(c.abil[v.ability||SKILLS[k][1]])+Math.floor(P*(v.value||0))};
+  const bonus=(k)=>{const v=s.skills?.[k]||{};return mod(c.abil[v.ability||SKILLS[k][1]])+Math.floor(P*(v.value||0))+Number(v.bonuses?.check||0)};
   c.skills=Object.keys(SKILLS).filter(k=>s.skills?.[k]?.value).map(k=>`${SKILLS[k][0]} ${sign(bonus(k))}`).join(', ');
 
   const worn=items.filter(i=>i.type==='equipment'&&i.system.equipped&&['light','medium','heavy','shield','natural'].includes(i.system.type?.value));
@@ -652,7 +652,7 @@ export function fromText(raw) {
   }
   const ac=String(c.ac).match(/(\d+)\s*(?:\((.*)\))?/); c.ac=+ac?.[1]||10; c.armor=ac?.[2]||'';
   const hp=String(c.hp).match(/(\d+)\s*(?:\((.*)\))?/); c.hp=+hp?.[1]||0; c.hd=hp?.[2]||'';
-  c.cr=String(c.cr).match(/[\d/]+/)?.[0]||'0';
+  c.cr=String(c.cr).match(/[\d/]+/)?.[0]||'0';\n  const immunityParts=String(c.immune||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean), conditions=new Set(['blinded','charmed','deafened','exhaustion','frightened','grappled','incapacitated','invisible','paralyzed','petrified','poisoned','prone','restrained','stunned','unconscious']);\n  const conditionParts=immunityParts.filter(x=>conditions.has(x.toLowerCase())), damageParts=immunityParts.filter(x=>!conditions.has(x.toLowerCase()));\n  if(conditionParts.length){c.immune=damageParts.join(', ');c.cimmune=[c.cimmune,...conditionParts].filter(Boolean).join(', ');}
   // D&D Beyond 2025 uses labeled rows: STR 10 +0 +0 (score, modifier, save).
   // Match by ability name so the two Mod/Save column groups don't shift the scores.
   const abilityRows = [...text.matchAll(/(?:^|\n)\s*(STR|DEX|CON|INT|WIS|CHA)\s+(\d{1,2})\s+([+\-−–]\d+)\s+([+\-−–]\d+)(?=\s*(?:\n|$))/gim)];
