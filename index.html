@@ -34,11 +34,12 @@ html.drag::after{content:'Drop to import';position:fixed;inset:8px;z-index:9;dis
 </style></head><body>
 <nav>
 <label class="btn">Import<input class="sr" id="file" type="file" accept=".json,.txt,.md,.pdf"></label>
-<button id="undo" disabled>Undo</button>
+<button id="undo" disabled>Undo</button><button popovertarget="paste">Paste Text</button>
 <select id="ed" aria-label="Statblock style"><option value="14">2014</option><option value="24">2024</option></select>
 <button popovertarget="lib">Library</button><button popovertarget="add">Add</button><button popovertarget="out">Export</button>
 </nav>
 <div id="out" popover></div><div id="add" popover></div><div id="lib" popover></div>
+<div id="paste" popover><h2>Paste a statblock</h2><textarea id="pasteRaw" aria-label="Paste statblock text" placeholder="Paste D&D Beyond, Markdown, or plain-text statblock content here"></textarea><p><button id="pasteGo">Import pasted text</button></p></div>
 <main>
 <ul id="msg" aria-live="polite"></ul>
 <section id="start"><h2>Drop a statblock here, or paste one</h2><p>Foundry, 5eTools, Homebrewery, Markdown, plain text or PDF</p>
@@ -166,6 +167,8 @@ addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];f?open(f):load(e.dataTransfer.getData('text'))});
 addEventListener('paste',e=>{if(e.target.isContentEditable)return;const t=e.clipboardData.getData('text');if(t&&load(t)){e.preventDefault();$('raw').value=''}});
 $('go').onclick=()=>{if(load($('raw').value))$('raw').value=''};
+$('pasteGo').onclick=()=>{if(load($('pasteRaw').value)){$('pasteRaw').value='';$('paste').hidePopover()}};
+$('pasteRaw').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')$('pasteGo').click()});
 const fresh=extra=>{snap();c={...C.blank(),...extra};started=true;shown.clear();render()};
 $('sample').onclick=()=>fresh({name:'Ashen Guard',alignment:'lawful neutral',ac:16,armor:'chain shirt, shield',hp:45,hd:'6d8 + 18',cr:'2',abil:{str:16,dex:12,con:16,int:10,wis:11,cha:10},saves:'Con +5',skills:'Athletics +5, Perception +2',senses:'passive Perception 12',languages:'Common',
   actions:[{name:'Multiattack',text:'The guard makes two melee attacks.'},{name:'Longsword',text:'Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) slashing damage.'}]});
