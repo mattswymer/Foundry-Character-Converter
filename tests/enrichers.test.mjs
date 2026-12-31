@@ -182,6 +182,10 @@ test("weapon damage uses the correct ability modifier", () => {
     resolveEnrichers("[[/attack extended rules=2024]]", actor, shortbow),
     "Ranged Attack Roll: +7, range 80/320 ft"
   );
+  assert.equal(
+    resolveEnrichers("[[/attack extended attackMode=thrown]]", actor, shortsword),
+    "Ranged Weapon Attack: +7 to hit, range 5 ft, one target"
+  );
 });
 test("healing activity enrichers become readable healing text", () => {
   assert.equal(
