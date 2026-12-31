@@ -101,6 +101,17 @@ const resolvePath=(path,actor,item,activity)=>{
     if(tail==="dc")return actorDc(actor,ability);
     if(tail==="save")return abilityMod(actor,ability)+Number(actorProf(actor)*Number(actor?.system?.abilities?.[ability]?.proficient||0));
   }
+  if(p[0]&&p.length>1&&p[0] in SKILL_NAMES){
+    const skill=actor?.system?.skills?.[p[0]]||{},ability=skill.ability||SKILL_NAMES[p[0]][1];
+    if(p[1]==="total"||p[1]==="mod"){
+      const proficiency=Number(skill.value||0),extra=Number(skill.bonuses?.check||0);
+      return abilityMod(actor,ability)+actorProf(actor)*proficiency+extra;
+    }
+    if(p[1]==="passive"){
+      const proficiency=Number(skill.value||0),extra=Number(skill.bonuses?.check||0)+Number(skill.bonuses?.passive||0);
+      return 10+abilityMod(actor,ability)+actorProf(actor)*proficiency+extra;
+    }
+  }
   if(p.join(".")==="prof")return actorProf(actor);
   if(p.join(".")==="details.type.config.label")return actor?.system?.details?.type?.custom||actor?.system?.details?.type?.value;
   if(activity&&p.join(".")==="save.dc.value"){
