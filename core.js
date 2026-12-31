@@ -235,7 +235,7 @@ const enrichAttack=(raw,actor,item)=>{
   else if(activity){
     const flat=activity.attack?.flat,explicit=activity.attack?.bonus;
     const extra=calculateFlatFormula(resolveFormula(explicit||"0",actor,item,activity))??Number(resolveFormula(explicit||"0",actor,item,activity)||0);
-    bonus=flat?Number(explicit||0):abilityMod(actor,ability)+actorProf(actor)+extra;
+    bonus=flat?extra:abilityMod(actor,ability)+actorProf(actor)+extra;
   } else if(item?.type==="weapon")bonus=abilityMod(actor,ability)+actorProf(actor);
   else return null;
   if(!Number.isFinite(bonus))return null;
