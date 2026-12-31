@@ -93,7 +93,7 @@ const LIB='creature-lib';
 const readLib=()=>{try{return JSON.parse(localStorage.getItem(LIB))||{}}catch{return {}}};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const store=list=>{try{const l=readLib();for(const x of list)l[x.id??=newId()]=x;localStorage.setItem(LIB,JSON.stringify(l))}catch{c.warnings=['Browser storage is full or blocked. Download your work to keep it.']}};
-const save=()=>{if(libraryEligible)store([c]);try{localStorage.setItem(KEY,JSON.stringify({c,opt}))}catch{}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({c,opt}))}catch{}};
 const SIZE=['Tiny','Small','Medium','Large','Huge','Gargantuan'];
 const size=(v,fallback='Medium')=>{const t=String(v??'').trim().toLowerCase();return t&&SIZE.find(s=>s.toLowerCase().startsWith(t))||fallback};
 const esc=s=>String(s??'').replace(/[&<>"]/g,m=>`&#${m.charCodeAt(0)};`);
@@ -125,7 +125,7 @@ function render(){
   <div class="red"><b>${v24?'HP':'Hit Points'}</b> ${E('hp',c.hp)}${extra('hd')}</div>${row('speed')}<hr>`;
   h+=v24?`<table><tr><th></th><th></th><th>MOD</th><th>SAVE</th><th></th><th></th><th>MOD</th><th>SAVE</th></tr>${[0,1,2].map(i=>{const a=C.AB[i],b=C.AB[i+3];return `<tr><th>${a.toUpperCase()}</th><td>${ab(a)}</td><td data-m="${a}"></td><td data-s="${a}"></td><th>${b.toUpperCase()}</th><td>${ab(b)}</td><td data-m="${b}"></td><td data-s="${b}"></td></tr>`}).join('')}</table>`
     :`<table><tr>${C.AB.map(k=>`<th>${k.toUpperCase()}</th>`).join('')}</tr><tr>${C.AB.map(k=>`<td>${ab(k)} (<span data-m="${k}"></span>)</td>`).join('')}</tr></table><hr>`;
-  h+=Object.keys(FIELDS).slice(v24?4:3).map(row).join('');
+  h+=Object.keys(FIELDS).slice(3).map(row).join('');
   h+=`<div class="red challenge-line"><b>${v24?'CR':'Challenge'}</b><span>${E('cr',c.cr)}</span><span class="xp-value">(<span data-xp></span>)</span>${v24?'':`<span class="pb-value"><b>Proficiency Bonus</b> +${C.pb(c.cr)}</span>`}</div><hr>`;
   if(!v24)h+='</div>'; else h=`<h1>${E('name',c.name)}</h1><div class="statblock-top">${h}</div>`;
   h+='<div class="statblock-flow">';
@@ -173,7 +173,7 @@ $('sheet').addEventListener('input',e=>{
 $('sheet').addEventListener('focusout',e=>{
   const p=e.target.dataset.p;if(!p||!before||e.target.textContent===before.text)return;
   history.push({c:before.c,started:true});$('undo').disabled=false;
-  if(p==='size'){c.size=size(c.size,before.c.size);e.target.textContent=c.size;save()}
+  if(p==='size'){c.size=size(c.size,before.c.size);e.target.textContent=c.size;save()}\n  if(libraryEligible)store([c]);
   const [k,i,f]=p.split('.');
   if(f&&c[k][i]&&!has(c[k][i].name)&&!has(c[k][i].text)){c[k].splice(i,1);render()}
   else if(FIELDS[p]&&!has(e.target.textContent)){shown.delete(p);render()}
@@ -195,7 +195,7 @@ $('sheet').addEventListener('dragover',e=>{
   const r=row.getBoundingClientRect();row.classList.add(e.clientY>r.top+r.height/2?'drop-after':'drop-before');
 });
 $('sheet').addEventListener('drop',e=>{
-  if(!dragged)return;e.preventDefault();const row=e.target.closest('[data-entry-section]');if(!row){dragged=null;clearDrag();return}
+  if(!dragged)return;e.preventDefault();e.stopPropagation();const row=e.target.closest('[data-entry-section]');if(!row){dragged=null;clearDrag();return}
   const target=row.dataset.entrySection,index=+row.dataset.entryIndex,r=row.getBoundingClientRect(),after=e.clientY>r.top+r.height/2,source=dragged;dragged=null;clearDrag();
   if(source.section===target&&source.index===index)return;
   snap();const [item]=c[source.section].splice(source.index,1);let at=index+(after?1:0);if(source.section===target&&source.index<at)at--;c[target].splice(Math.max(0,Math.min(at,c[target].length)),0,item);render();
@@ -211,7 +211,7 @@ function load(input){
         next=all[0];store(all);next.warnings.push(`${all.length} creatures added to your Library.`)}
       else next=a.system?C.fromFoundry(a):C.from5e(a)}
     else{if(!/\b(armor class|AC|hit points|HP)\b/i.test(t))throw Error('no Armor Class or Hit Points found');next=C.fromText(t)}
-    next.size=size(next.size);snap();c=next;started=true;libraryEligible=true;shown.clear();render();
+    next.size=size(next.size);snap();c=next;started=true;libraryEligible=true;shown.clear();store([c]);render();
     if($('paste').open)$('paste').close();
     const found=6-c.warnings.filter(w=>w.includes('score not found')).length, n=Object.keys(C.SECTIONS).reduce((t,k)=>t+c[k].length,0);
     $('msg').insertAdjacentHTML('afterbegin',`<li>Imported ${esc(c.name)}: ${found} of 6 ability scores, ${n} traits and actions. Not right? Choose Undo.</li>`);
@@ -233,9 +233,9 @@ async function open(file){
   }catch(err){$('msg').innerHTML=`<li>Couldn’t open the file: ${esc(err.message)}</li>`}
 }
 for(const id of ['file','file2'])$(id).onchange=e=>{open(e.target.files[0]);e.target.value=''};
-addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];f?open(f):load(e.dataTransfer.getData('text'))});
-addEventListener('paste',e=>{if(e.target.isContentEditable)return;const t=e.clipboardData.getData('text');if(t&&load(t)){e.preventDefault();$('raw').value=''}});
+addEventListener('dragover',e=>{if(e.target.closest('#sheet'))return;e.preventDefault()});
+addEventListener('drop',e=>{if(e.target.closest('#sheet')&&!e.dataTransfer.files.length)return;e.preventDefault();const f=e.dataTransfer.files[0];if(f)open(f);else if(!e.target.closest('#sheet'))load(e.dataTransfer.getData('text'))});
+addEventListener('paste',e=>{if(e.target.isContentEditable||e.target.closest('textarea,input,[contenteditable=true]'))return;});
 
 $('go').onclick=()=>{if(load($('raw').value))$('raw').value=''};
 $('pasteGo').onclick=()=>{if(load($('pasteRaw').value)){$('pasteRaw').value=''}};
@@ -258,7 +258,7 @@ $('lib').onclick=e=>{
   $('lib').hidePopover();
 };
 let depth=0;const drag=on=>document.documentElement.classList.toggle('drag',on);
-addEventListener('dragenter',()=>{depth++;drag(true)});
+addEventListener('dragenter',e=>{if(e.target.closest('#sheet'))return;depth++;drag(true)});
 addEventListener('dragleave',()=>{if(--depth<=0){depth=0;drag(false)}});
 addEventListener('drop',()=>{depth=0;drag(false)});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key==='z'&&!e.target.isContentEditable&&e.target.tagName!=='TEXTAREA'){e.preventDefault();$('undo').click()}});
