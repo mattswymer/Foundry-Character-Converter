@@ -268,7 +268,7 @@ const enrichAttack=(raw,actor,item)=>{
   else return null;
   if(!Number.isFinite(bonus))return null;
   const modeHint=named.attackMode||rest.find(x=>["melee","ranged","thrown"].includes(x.toLowerCase()));
-  const ranged=modeHint==="ranged"||modeHint==="thrown"||activity?.attack?.type?.value==="ranged"||["simpleR","martialR","naturalR","firearm"].includes(item?.system?.type?.value);
+  const ranged=modeHint?["ranged","thrown"].includes(modeHint):activity?.attack?.type?.value==="ranged"||["simpleR","martialR","naturalR","firearm"].includes(item?.system?.type?.value);
   const classification=activity?.attack?.type?.classification|| (item?.type==="weapon"?"weapon":"spell");
   const mode=named.attackMode||rest.find(x=>["melee","ranged","thrown"].includes(x.toLowerCase()))||(ranged?"ranged":"melee");
   const reach=activity?.range?.value??item?.system?.range?.reach??(ranged?null:5);
@@ -279,13 +279,13 @@ const enrichAttack=(raw,actor,item)=>{
   if(fmt!=="extended")return fmt==="long"?fmtBonus(bonus)+" to hit":fmtBonus(bonus);
   const rules=named.rules||item?.system?.source?.rules||actor?.system?.details?.rules||"2014";
   if(rules==="2024"){
-    const kind=(mode==="ranged"?"Ranged":"Melee")+(classification==="spell"?" Spell":"")+" Attack Roll: ";
+    const kind=(ranged?"Ranged":"Melee")+(classification==="spell"?" Spell":"")+" Attack Roll: ";
     let details=fmtBonus(bonus);
     if(ranged&&range)details+=", range "+range+(item?.system?.range?.long?"/"+item.system.range.long:"")+" "+unit;
     else if(reach)details+=", reach "+reach+" "+unit;
     return kind+details;
   }
-  const kind=(mode==="ranged"?"Ranged":"Melee")+" "+(classification==="spell"?"Spell":"Weapon")+" Attack: ";
+  const kind=(ranged?"Ranged":"Melee")+" "+(classification==="spell"?"Spell":"Weapon")+" Attack: ";
   let details=fmtBonus(bonus)+" to hit";
   if(ranged&&range)details+=", range "+range+(item?.system?.range?.long?"/"+item.system.range.long:"")+" "+unit;
   else if(reach)details+=", reach "+reach+" "+unit;
