@@ -117,7 +117,12 @@ const resolvePath=(path,actor,item,activity)=>{
     const shape=REF_NAMES[t.type]||t.type||"area";
     return t.type==="sphere"&&size?size+"-radius "+shape:size+" "+shape;
   }
-  if(activity&&p.join(".")==="labels.toHit")return fmtBonus(actorProf(actor)+abilityMod(actor,itemAbility(item,activity,actor)));
+  if(activity&&p.join(".")==="labels.toHit"){
+    if(activity.labels?.toHit)return activity.labels.toHit;
+    const ability=itemAbility(item,activity,actor),raw=resolveFormula(activity.attack?.bonus||"0",actor,item,activity);
+    const extra=calculateFlatFormula(raw)??Number(raw||0);
+    return fmtBonus(activity.attack?.flat?extra:actorProf(actor)+abilityMod(actor,ability)+extra);
+  }
   if(p.join(".")==="attributes.prof")return actorProf(actor);
   if(p[0]==="type"&&p[1]==="config"&&p[2]==="label")return actor?.system?.details?.type?.custom||actor?.system?.details?.type?.value;
   for(const key of p){
@@ -185,9 +190,11 @@ const activityDamageParts=(item,activity,actor,attackMode)=>{
 };
 const enrichDamage=(cmd,raw,actor,item)=>{
   if(raw.includes("&")&&!/\bactivity=/.test(raw)){
-    const globalAverage=/\baverage(?:=true)?\b/.test(raw),segments=raw.split(/\s*&\s*/);
+    const averageOption=raw.match(/\baverage(?:=([^\s&]+))?/);
+    const globalAverage=!!averageOption,averageSuffix=averageOption?.[1]?" average="+averageOption[1]:" average";
+    const segments=raw.split(/\s*&\s*/);
     const values=segments.map(segment=>{
-      if(globalAverage&&!/\baverage(?:=true)?\b/.test(segment))segment+=" average=true";
+      if(globalAverage&&!/\baverage(?:=([^\s&]+))?/.test(segment))segment+=averageSuffix;
       return enrichDamage(cmd,segment,actor,item);
     });
     if(values.some(v=>!v))return null;
