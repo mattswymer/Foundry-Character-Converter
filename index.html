@@ -66,6 +66,8 @@ import * as C from './core.js';
 const $=id=>document.getElementById(id), KEY='creature-v1';
 let c=C.blank(), opt={ed:'14',wide:false};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s){c=s.c;opt=s.opt}}catch{}
+// Add newly supported sections when opening creatures saved by older versions.
+for(const k of Object.keys(C.SECTIONS))c[k]??=[];
 const LIB='creature-lib';
 const readLib=()=>{try{return JSON.parse(localStorage.getItem(LIB))||{}}catch{return {}}};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
