@@ -160,8 +160,14 @@ const enrichDamage=(cmd,raw,actor,item)=>{
   }
   const {named,rest}=tokenizeOptions(raw),activity=getActivity(item,cmd,named);
   const explicit=named.formula;
+  const hasInlineFormula=rest.some(t=>/\d+d\d+|^[+-]?\d+$|^@|^[+-]@/i.test(t));
   let parts=[];
   if(explicit){parts=[{formula:explicit,types:String(named.type||"").split(/[\/|]/).filter(Boolean),ability:false}];}
+  else if(hasInlineFormula){const typeIndex=rest.findIndex(t=>DAMAGE_TYPES.includes(t.toLowerCase()));
+    const formula=(typeIndex<0?rest:rest.slice(0,typeIndex)).filter(t=>!["average","extended","long","short","temp"].includes(t.toLowerCase())).join(" ");
+    const types=typeIndex<0?(named.type||"").split(/[\/|]/):rest.slice(typeIndex).filter(t=>DAMAGE_TYPES.includes(t.toLowerCase()));
+    if(formula)parts=[{formula,types,ability:false}];
+  }
   else if(activity||cmd==="damage")parts=activityDamageParts(item,activity,actor);
   if(!parts.length&&rest.length){
     const typeIndex=rest.findIndex(t=>DAMAGE_TYPES.includes(t.toLowerCase()));
