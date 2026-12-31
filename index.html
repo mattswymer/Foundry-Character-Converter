@@ -67,7 +67,7 @@ dialog{width:min(640px,92vw);box-sizing:border-box;background:var(--ui);color:va
 <label class="btn">Import<input class="sr" id="file" type="file" accept=".json,.txt,.md,.pdf"></label>
 <button id="undo" disabled>Undo</button>
 <select id="ed" aria-label="Statblock style"><option value="14">2014</option><option value="24">2024</option></select><select id="cols" aria-label="Statblock columns"><option value="1">1 column</option><option value="2">2 columns</option></select>
-<button popovertarget="lib">Library</button><button popovertarget="add">Add</button><button popovertarget="out">Export</button>
+<button id="pasteOpen">Paste text</button><button popovertarget="lib">Library</button><button popovertarget="add">Add</button><button popovertarget="out">Export</button>
 </nav>
 <div id="out" popover></div><div id="add" popover></div><div id="lib" popover></div>
 <dialog id="paste" aria-labelledby="pasteTitle"><h2 id="pasteTitle">Paste a statblock</h2>
@@ -131,6 +131,7 @@ function render(){
   h+='<div class="statblock-flow">';
   for(const [k,title] of Object.entries(C.SECTIONS)){
     if(c[k].length&&(v24||k!=='traits'))h+=`<h2>${title}</h2>`;
+    if(k==='legendary'&&has(c.legendaryIntro))h+=`<div class="entry"><div class="entry-body">${E('legendaryIntro',c.legendaryIntro)}</div></div>`;
     h+=c[k].map((e,i)=>`<div class="entry" data-entry-section="${k}" data-entry-index="${i}">
       <button class="drag-handle" type="button" draggable="true" aria-label="Drag to reorder ${esc(e.name||title)}" title="Drag to reorder">⠿</button>
       <div class="entry-body">${E(`${k}.${i}.name`,e.name)}${e.name?'. ':''}${E(`${k}.${i}.text`,e.text)}</div>
@@ -157,7 +158,7 @@ $('out').onclick=async e=>{
 $('add').onclick=e=>{
   const {add,field}=e.target.dataset;if(!add&&!field)return;
   snap();started=true;
-  if(add)c[add].push({name:'New feature',text:'Describe it.'});else shown.add(field);
+  if(add){if(add==='legendary'&&!has(c.legendaryIntro))c.legendaryIntro=`${c.name} can take 3 legendary actions, choosing from the options below. Only one legendary action option can be used at a time and only at the end of another creature's turn. ${c.name} regains spent legendary actions at the start of its turn.`;c[add].push({name:'New feature',text:'Describe it.'})}else shown.add(field);
   render();if(libraryEligible)store([c]);$('add').hidePopover();
   const el=$('sheet').querySelector(`[data-p="${add?`${add}.${c[add].length-1}.name`:field}"]`);
   el?.focus();if(el)getSelection().selectAllChildren(el);
@@ -212,7 +213,7 @@ function load(input){
         next=all[0];store(all);next.warnings.push(`${all.length} creatures added to your Library.`)}
       else next=a.system?C.fromFoundry(a):C.from5e(a)}
     else{if(!/\b(armor class|AC|hit points|HP)\b/i.test(t))throw Error('no Armor Class or Hit Points found');next=C.fromText(t)}
-    next.size=size(next.size);snap();c=next;started=true;libraryEligible=true;shown.clear();store([c]);render();
+    next.size=size(next.size);if(next.legendary.length&&!has(next.legendaryIntro))next.legendaryIntro=`${next.name} can take 3 legendary actions, choosing from the options below. Only one legendary action option can be used at a time and only at the end of another creature's turn. ${next.name} regains spent legendary actions at the start of its turn.`;snap();c=next;started=true;libraryEligible=true;shown.clear();store([c]);render();
     if($('paste').open)$('paste').close();
     const found=6-c.warnings.filter(w=>w.includes('score not found')).length, n=Object.keys(C.SECTIONS).reduce((t,k)=>t+c[k].length,0);
     $('msg').insertAdjacentHTML('afterbegin',`<li>Imported ${esc(c.name)}: ${found} of 6 ability scores, ${n} traits and actions. Not right? Choose Undo.</li>`);
@@ -238,6 +239,7 @@ addEventListener('dragover',e=>{if(e.target.closest('#sheet'))return;e.preventDe
 addEventListener('drop',e=>{if(e.target.closest('#sheet')&&!e.dataTransfer.files.length)return;e.preventDefault();const f=e.dataTransfer.files[0];if(f)open(f);else if(!e.target.closest('#sheet'))load(e.dataTransfer.getData('text'))});
 addEventListener('paste',e=>{if(e.target.isContentEditable||e.target.closest('textarea,input,[contenteditable=true]'))return;});
 
+$('pasteOpen').onclick=()=>{$('paste').showModal();$('pasteRaw').focus()};
 $('go').onclick=()=>{if(load($('raw').value))$('raw').value=''};
 $('pasteGo').onclick=()=>{if(load($('pasteRaw').value)){$('pasteRaw').value=''}};
 $('pasteRaw').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')$('pasteGo').click()});
