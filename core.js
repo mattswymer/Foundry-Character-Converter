@@ -17,92 +17,288 @@ export const blank = () => ({name:'New Creature',size:'Medium',type:'humanoid',a
   traits:[],features:[],actions:[],bonus:[],reactions:[],legendary:[],lair:[],regional:[],notes:'',warnings:[]});
 
 /* ---------- Foundry ---------- */
-const average = f => Math.floor((f.replace(/\s/g,'').match(/[+-]?[^+-]+/g)||[]).reduce((sum,t)=>{
-  const d=t.match(/^([+-]?)(\d+)d(\d+)$/); return sum+(d?(d[1]==='-'?-1:1)*d[2]*(+d[3]+1)/2:Number(t));},0));
-
-export function resolveEnrichers(html, actor) {
-  const items = new Map((actor.items||[]).map(i=>[i._id,i.name]));
-  const REF = {difficultterrain:'difficult terrain',halfcover:'half cover',threequarterscover:'three-quarters cover'};
-  return String(html||'')
-    .replace(/@\w+\[([^\]]+)\](?:\{([^}]*)\})?/g,(m,ref,label)=>label||items.get(ref.split('.').pop())||m)
-    .replace(/&(?:amp;)?Reference\[([^\]]+)\](?:\{([^}]*)\})?/g,(m,body,label)=>{const k=body.split(' ')[0].split('=').pop();return label||REF[k.toLowerCase()]||k})
-    .replace(/\[\[\/(\w+)\s*([^\]]*)\]\](?:\{([^}]*)\})?/g,(m,cmd,args,label,at,whole)=>{
-      if(label) return label;
-      const named={},rest=[];
-      args.trim().split(/\s+/).forEach(t=>{const [k,v]=t.split('=');if(v!==undefined)named[k]=v;else if(t)rest.push(t)});
-      if(cmd==='save'||cmd==='check'){
-        const ab=FULL[named.ability||rest.find(r=>FULL[r])], dc=named.dc||rest.find(r=>/^\d+$/.test(r));
-        return ab?(dc?`DC ${dc} ${ab}`:ab):m;
-      }
-      if(!['damage','r','roll','heal'].includes(cmd)) return m;
-      const f=rest.filter(r=>!['average','extended'].includes(r)).join(' ');
-      if(!f||f.includes('@')) return m;
-      const out=rest.includes('average')?`${average(f)} (${f})`:f, type=named.type, after=whole.slice(at+m.length);
-      if(!type||new RegExp(`^\\)?\\s*${type}`,'i').test(after)) return out;
-      return after.startsWith(')') ? `${out}\u0000${type}` : `${out} ${type}`;
-    })
-    .replace(/\u0000(\w+)\)/g,') $1');
-}
-
-function htmlText(html, actor) {
-  const doc = new DOMParser().parseFromString(resolveEnrichers(html,actor),'text/html');
-  doc.querySelectorAll('.ve-rd__h,section.secret').forEach(e=>e.remove());
-  doc.querySelectorAll('br,p,li,div,tr,h1,h2,h3,h4').forEach(e=>e.append('\n'));
-  return doc.body.textContent.replace(/[ \t\u00a0]+/g,' ').replace(/ ?\n ?/g,'\n').replace(/\n{2,}/g,'\n').trim();
-}
-
-export function fromFoundry(a) {
-  const s=a.system, c=blank(), items=a.items||[], at=s.attributes||{}, tr=s.traits||{}, det=s.details||{};
-  c.name=a.name; c.cr=String(det.cr??0); if(c.cr==='0.125')c.cr='1/8'; if(c.cr==='0.25')c.cr='1/4'; if(c.cr==='0.5')c.cr='1/2';
-  const P=pb(c.cr);
-  AB.forEach(k=>c.abil[k]=s.abilities?.[k]?.value??10);
-  c.size=SIZES[tr.size]||'Medium';
-  c.type=(det.type?.value||det.type?.custom||'creature')+(det.type?.subtype?` (${det.type.subtype})`:'');
-  c.alignment=(det.alignment||'unaligned').toLowerCase();
-  c.saves=AB.filter(k=>s.abilities?.[k]?.proficient).map(k=>`${cap(k)} ${sign(mod(c.abil[k])+Math.floor(P*s.abilities[k].proficient))}`).join(', ');
-  const bonus=(k)=>{const v=s.skills?.[k]||{};return mod(c.abil[v.ability||SKILLS[k][1]])+Math.floor(P*(v.value||0))};
-  c.skills=Object.keys(SKILLS).filter(k=>s.skills?.[k]?.value).map(k=>`${SKILLS[k][0]} ${sign(bonus(k))}`).join(', ');
-
-  const worn=items.filter(i=>i.type==='equipment'&&i.system.equipped&&['light','medium','heavy','shield','natural'].includes(i.system.type?.value));
-  const body=worn.find(i=>i.system.type.value!=='shield'), shield=worn.find(i=>i.system.type.value==='shield');
-  const dex=mod(c.abil.dex), ar=body?.system.armor;
-  let ac=10+dex;
-  if(ar) ac=ar.value+(body.system.type.value==='heavy'?0:body.system.type.value==='medium'?Math.min(dex,2):dex);
-  if(shield) ac+=shield.system.armor?.value??2;
-  c.ac=at.ac?.override||at.ac?.flat||ac;
-  c.armor=worn.map(i=>i.name.toLowerCase()).join(', ');
-  c.hp=at.hp?.max??at.hp?.value??0; c.hd=at.hp?.formula||'';
-
-  const mv=at.movement||{}, sp=mv.speeds||mv;
-  c.speed=[`${Number(sp.walk)||0} ft.`,...['burrow','climb','fly','swim'].filter(k=>Number(sp[k])).map(k=>`${k} ${sp[k]} ft.`)].join(', ')+(mv.hover?' (hover)':'');
-  const sn=at.senses||tr.senses||{}, rg=sn.ranges||sn;
-  const passive=10+bonus('prc')+(Number(s.skills?.prc?.bonuses?.passive)||0);
-  c.senses=[...['blindsight','darkvision','tremorsense','truesight'].filter(k=>Number(rg[k])).map(k=>`${k} ${rg[k]} ft.`),
-    String(sn.special||'').replace(/,?\s*passive Perception \d+/i,''),`passive Perception ${passive}`].filter(Boolean).join(', ');
-  const list=(t,f=x=>x)=>[...(t?.value||[]).map(f),t?.custom].filter(Boolean).join(', ');
-  c.vuln=list(tr.dv); c.resist=list(tr.dr); c.immune=list(tr.di); c.cimmune=list(tr.ci); c.languages=list(tr.languages,cap);
-
-  const own=items.filter(i=>!i.flags?.dnd5e?.cachedFor);
-  own.filter(i=>['feat','weapon'].includes(i.type)).forEach(i=>{
-    const y=i.system, act=Object.values(y.activities||{})[0]?.activation?.type||y.activation?.type;
-    const sec={action:'actions',bonus:'bonus',reaction:'reactions',legendary:'legendary'}[act]||(i.type==='weapon'?'actions':'traits');
-    const r=y.uses?.recovery?.[0]; let name=i.name;
-    if(r?.period==='recharge') name+=` (Recharge ${r.formula<6?r.formula+'–6':6})`;
-    else if(r?.period==='day'&&y.uses.max) name+=` (${y.uses.max}/Day)`;
-    const text=htmlText(y.description?.value,a).replace(new RegExp(`^${i.name.replace(/\W/g,'\\$&')}\\.\\s*`),'');
-    c[sec][/^multiattack/i.test(name)?'unshift':'push']({name,text});
-  });
-  const spells=own.filter(i=>i.type==='spell');
-  if(spells.length&&!own.some(i=>/spellcasting/i.test(i.name))){
-    const by={}; spells.forEach(i=>(by[i.system.level||0]??=[]).push(i.name.toLowerCase()));
-    c.traits.push({name:'Spellcasting',text:Object.entries(by).map(([l,n])=>`${+l?'Level '+l:'Cantrips'}: ${n.join(', ')}`).join('\n')});
-    c.warnings.push('Spellcasting was generated from the spell list. Add the spell save DC and attack bonus.');
+const average = f => {
+  const terms=String(f).replace(/\s/g,"").match(/[+-]?[^+-]+/g)||[];
+  let total=0;
+  for(const term of terms){
+    const d=term.match(/^([+-]?)(\d+)d(\d+)$/i);
+    if(d)total+=(d[1]==="-"?-1:1)*Number(d[2])*(Number(d[3])+1)/2;
+    else if(/^[+-]?\d+(?:\.\d+)?$/.test(term))total+=Number(term);
+    else return null;
   }
-  c.notes=htmlText(det.biography?.value,a);
-  const gear=own.filter(i=>['equipment','consumable','loot'].includes(i.type)&&!worn.includes(i)).map(i=>i.name);
-  if(gear.length) c.warnings.push(`Magic item bonuses are not applied to AC or saves. Check: ${gear.join(', ')}.`);
-  if(/\[\[|@\w+\[/.test(JSON.stringify(c))) c.warnings.push('Some Foundry tags could not be resolved. Search the statblock for [[ or @.');
-  return c;
+  return Math.floor(total);
+};
+const DAMAGE_TYPES=["acid","bludgeoning","cold","fire","force","lightning","necrotic","piercing","poison","psychic","radiant","slashing","thunder","healing","temphp","temp"];
+const REF_NAMES={difficultterrain:"Difficult Terrain",halfcover:"Half Cover",threequarterscover:"Three-Quarters Cover",totalcover:"Total Cover",
+  blinded:"Blinded",charmed:"Charmed",deafened:"Deafened",exhaustion:"Exhaustion",frightened:"Frightened",grappled:"Grappled",incapacitated:"Incapacitated",invisible:"Invisible",paralyzed:"Paralyzed",petrified:"Petrified",poisoned:"Poisoned",prone:"Prone",restrained:"Restrained",stunned:"Stunned",unconscious:"Unconscious",
+  acid:"Acid",bludgeoning:"Bludgeoning",cold:"Cold",fire:"Fire",force:"Force",lightning:"Lightning",necrotic:"Necrotic",piercing:"Piercing",poison:"Poison",psychic:"Psychic",radiant:"Radiant",slashing:"Slashing",thunder:"Thunder",
+  str:"Strength",dex:"Dexterity",con:"Constitution",int:"Intelligence",wis:"Wisdom",cha:"Charisma"};
+const ABILITY_NAMES={str:"Strength",strength:"Strength",dex:"Dexterity",dexterity:"Dexterity",con:"Constitution",constitution:"Constitution",int:"Intelligence",intelligence:"Intelligence",wis:"Wisdom",wisdom:"Wisdom",cha:"Charisma",charisma:"Charisma"};
+const SKILL_NAMES={acr:["Acrobatics","dex"],ani:["Animal Handling","wis"],arc:["Arcana","int"],ath:["Athletics","str"],dec:["Deception","cha"],his:["History","int"],ins:["Insight","wis"],itm:["Intimidation","cha"],inv:["Investigation","int"],med:["Medicine","wis"],nat:["Nature","int"],prc:["Perception","wis"],prf:["Performance","cha"],per:["Persuasion","cha"],rel:["Religion","int"],slt:["Sleight of Hand","dex"],ste:["Stealth","dex"],sur:["Survival","wis"]};
+const LANGUAGE_NAMES={common:"Common",sign:"Common Sign Language",draconic:"Draconic",dwarvish:"Dwarvish",elvish:"Elvish",giant:"Giant",gnomish:"Gnomish",goblin:"Goblin",halfling:"Halfling",orc:"Orc",aarakocra:"Aarakocra",abyssal:"Abyssal",celestial:"Celestial",deep:"Deep Speech",druidic:"Druidic",gith:"Gith",gnoll:"Gnoll",infernal:"Infernal",primordial:"Primordial",aquan:"Aquan",auran:"Auran",ignan:"Ignan",terran:"Terran",sylvan:"Sylvan",cant:"Thieves' Cant",undercommon:"Undercommon"};
+const getActivities=item=>Object.values(item?.system?.activities||{});
+const getItemId=item=>item?._id||item?.id;
+const getItemById=(actor,id)=> (actor?.items||[]).find(i=>getItemId(i)===String(id).split(".").pop());
+const getActivity=(owner,cmd,named={})=>{
+  const acts=getActivities(owner),wanted=named.activity;
+  if(wanted)return acts.find(a=>(a._id||a.id)===wanted)||null;
+  const types=cmd==="attack"?["attack"]:cmd==="heal"?["heal"]:cmd==="save"?["save"]:cmd==="check"||cmd==="skill"||cmd==="tool"?["check"]:cmd==="damage"?["attack","damage","save"]:cmd==="concentration"?["save"]:[];
+  return acts.find(a=>types.includes(a.type)&&(cmd!=="damage"||a.damage?.parts?.length||a.damage?.includeBase))||null;
+};
+const actorProf=actor=>Number(actor?.system?.attributes?.prof??pb(actor?.system?.details?.cr??0));
+const abilityScore=(actor,k)=>Number(actor?.system?.abilities?.[k]?.value??10);
+const abilityMod=(actor,k)=>Number.isFinite(Number(actor?.system?.abilities?.[k]?.mod))?Number(actor.system.abilities[k].mod):mod(abilityScore(actor,k));
+const actorDc=(actor,k)=>Number(actor?.system?.abilities?.[k]?.dc??(8+actorProf(actor)+abilityMod(actor,k)));
+const fmtBonus=n=>(Number(n)>=0?"+":"")+Number(n||0);
+const itemAbility=(item,activity,actor)=>{
+  const explicit=activity?.attack?.ability||activity?.save?.ability?.[0]||activity?.check?.ability;
+  if(explicit&&ABILITY_NAMES[explicit])return explicit.slice(0,3);
+  if(item?.type==="weapon"){
+    const ranged=["simpleR","martialR","naturalR","firearm"].includes(item.system?.type?.value)||activity?.attack?.type?.value==="ranged";
+    if(ranged)return "dex";
+    if((item.system?.properties||[]).includes("fin")||item.system?.properties?.fin)return abilityMod(actor,"dex")>abilityMod(actor,"str")?"dex":"str";
+    return "str";
+  }
+  return actor?.system?.attributes?.spellcasting||"int";
+};
+const resolvePath=(path,actor,item,activity)=>{
+  const p=String(path||"").replace(/^@/,"").split(".");
+  let value;
+  if(p[0]==="item"){value=item;p.shift();if(p[0]==="system")p.shift();}
+  else if(p[0]==="activity"){value=activity;p.shift();}
+  else if(p[0]==="abilities"){value=actor?.system?.abilities;p.shift();}
+  else if(p[0]==="attributes"){value=actor?.system?.attributes;p.shift();}
+  else if(p[0]==="details"){value=actor?.system?.details;p.shift();}
+  else if(p[0]==="traits"){value=actor?.system?.traits;p.shift();}
+  else if(p[0]==="skills"){value=actor?.system?.skills;p.shift();}
+  else if(p[0]==="name")return actor?.name;
+  else if(p[0]==="prof")return actorProf(actor);
+  else value=actor?.system;
+  for(const key of p){
+    if(value==null)return undefined;
+    if(key==="mod"&&value.value!==undefined){value=mod(Number(value.value));continue;}
+    if(key==="dc"&&value.value!==undefined&&value.proficient!==undefined){value=8+actorProf(actor)+mod(Number(value.value));continue;}
+    value=value[key];
+  }
+  return value;
+};
+const resolveFormula=(formula,actor,item,activity)=>{
+  let unresolved=false;
+  const out=String(formula??"").replace(/@([A-Za-z0-9_.]+)/g,(m,path)=>{
+    const v=resolvePath("@"+path,actor,item,activity);
+    if(v===undefined||v===null||v===""){unresolved=true;return m;}
+    return String(v);
+  });
+  return unresolved?null:out;
+};
+const tokenizeOptions=raw=>{
+  const named={},rest=[];
+  const re=/([A-Za-z][\w]*)=("([^"]*)"|'([^']*)'|([^\s]+))/g;
+  let last=0,m;
+  while((m=re.exec(raw))){rest.push(raw.slice(last,m.index));named[m[1]]=m[3]??m[4]??m[5]??"";last=re.lastIndex;}
+  rest.push(raw.slice(last));
+  return {named,rest:rest.join(" ").trim().split(/\s+/).filter(Boolean)};
+};
+const activityDamageParts=(item,activity,actor)=>{
+  const parts=[];
+  for(const p of activity?.damage?.parts||[]){
+    let formula=p.custom?.enabled&&p.custom.formula?p.custom.formula:
+      p.formula||[p.number!=null&&p.denomination!=null?p.number+"d"+p.denomination:"",p.bonus].filter(Boolean).join(" + ");
+    if(formula)parts.push({formula,types:p.types||[],ability:false});
+  }
+  if(!parts.length&&activity?.damage?.includeBase&&item?.system?.damage?.base){
+    const b=item.system.damage.base;
+    let formula=b.custom?.enabled&&b.custom.formula?b.custom.formula:
+      [b.number!=null&&b.denomination!=null?b.number+"d"+b.denomination:"",b.bonus].filter(Boolean).join(" + ");
+    if(formula)parts.push({formula,types:b.types||[],ability:item.type==="weapon"});
+  }
+  if(!parts.length&&item?.type==="weapon"&&item.system?.damage?.base){
+    const b=item.system.damage.base;
+    let formula=b.custom?.enabled&&b.custom.formula?b.custom.formula:
+      [b.number!=null&&b.denomination!=null?b.number+"d"+b.denomination:"",b.bonus].filter(Boolean).join(" + ");
+    if(formula)parts.push({formula,types:b.types||[],ability:true});
+  }
+  return parts;
+};
+const enrichDamage=(cmd,raw,actor,item)=>{
+  const {named,rest}=tokenizeOptions(raw),activity=getActivity(item,cmd,named);
+  const explicit=named.formula;
+  let parts=[];
+  if(explicit){parts=[{formula:explicit,types:String(named.type||"").split(/[\/|]/).filter(Boolean),ability:false}];}
+  else if(activity||cmd==="damage")parts=activityDamageParts(item,activity,actor);
+  if(!parts.length&&rest.length){
+    const typeIndex=rest.findIndex(t=>DAMAGE_TYPES.includes(t.toLowerCase()));
+    const formula=(typeIndex<0?rest:rest.slice(0,typeIndex)).filter(t=>!["average","extended","long","short","temp"].includes(t.toLowerCase())).join(" ");
+    const types=typeIndex<0?(named.type||"").split(/[\/|]/):rest.slice(typeIndex).filter(t=>DAMAGE_TYPES.includes(t.toLowerCase()));
+    if(formula)parts=[{formula,types,ability:false}];
+  }
+  if(!parts.length)return null;
+  const attackAbility=itemAbility(item,activity,actor), rendered=[];
+  for(const p of parts){
+    let formula=resolveFormula(p.formula,actor,item,activity);if(formula===null)return null;
+    if(p.ability&&activity?.damage?.includeBase!==false)formula=[formula,fmtBonus(abilityMod(actor,attackAbility))].join(" ");
+    formula=formula.replace(/\s+/g," ").replace(/\s*([+-])\s*/g," $1 ").trim();
+    const avg=named.average===undefined?false:!["false","0"].includes(String(named.average).toLowerCase());
+    const customAverage=Number(named.average);
+    const av=avg?(Number.isFinite(customAverage)&&named.average!==""?customAverage:average(formula)):null;
+    const types=(p.types||[]).flatMap(t=>String(t).split(/[\/|]/)).filter(Boolean);
+    const type=types.map(t=>REF_NAMES[t]||t).join(" or ");
+    rendered.push((av!==null&&av!==undefined?av+" ("+formula+")":formula)+(type?" "+type:""));
+  }
+  const fmt=named.format|| (rest.includes("extended")?"extended":rest.includes("long")?"long":"short");
+  const tail=rendered.join(" plus ");
+  if(cmd==="heal")return (fmt==="extended"?"Healing: ":"")+(tail+(tail&&!/healing|temp/i.test(tail)?" healing":""));
+  if(fmt==="extended")return "Hit: "+tail+(tail&&!/damage$/i.test(tail)?" damage":"");
+  if(fmt==="long")return tail+(tail&&!/damage$/i.test(tail)?" damage":"");
+  return tail;
+};
+const enrichAttack=(raw,actor,item)=>{
+  const {named,rest}=tokenizeOptions(raw),activity=getActivity(item,"attack",named);
+  let ability=itemAbility(item,activity,actor),bonus;
+  if(named.formula!==undefined)bonus=Number(resolveFormula(named.formula,actor,item,activity));
+  else if(activity){
+    const flat=activity.attack?.flat,explicit=activity.attack?.bonus;
+    bonus=flat?Number(explicit||0):abilityMod(actor,ability)+actorProf(actor)+Number(resolveFormula(explicit||"0",actor,item,activity)||0);
+  } else if(item?.type==="weapon")bonus=abilityMod(actor,ability)+actorProf(actor);
+  else return null;
+  if(!Number.isFinite(bonus))return null;
+  const ranged=activity?.attack?.type?.value==="ranged"||["simpleR","martialR","naturalR","firearm"].includes(item?.system?.type?.value);
+  const classification=activity?.attack?.type?.classification|| (item?.type==="weapon"?"weapon":"spell");
+  const mode=named.attackMode||rest.find(x=>["melee","ranged","thrown"].includes(x.toLowerCase()))||(ranged?"ranged":"melee");
+  const reach=activity?.range?.value??item?.system?.range?.reach??(ranged?null:5);
+  const range=activity?.range?.value??item?.system?.range?.value;
+  const unit=activity?.range?.units||item?.system?.range?.units||"ft";
+  const target=activity?.target?.affects?.special||((activity?.target?.affects?.count||"1")+" target");
+  const fmt=named.format|| (rest.includes("extended")?"extended":"short");
+  if(fmt!=="extended")return fmt==="long"?fmtBonus(bonus)+" to hit":fmtBonus(bonus);
+  const kind=(mode==="ranged"?"Ranged":"Melee")+" "+(classification==="spell"?"Spell":"Weapon")+" Attack: ";
+  let details=fmtBonus(bonus)+" to hit";
+  if(ranged&&range)details+=", range "+range+" "+unit+(item?.system?.range?.long?" ("+item.system.range.long+" "+unit+")":"");
+  else if(reach)details+=", reach "+reach+" "+unit;
+  return kind+details+", "+target;
+};
+const enrichCheckSave=(cmd,raw,actor,item)=>{
+  const {named,rest}=tokenizeOptions(raw),activity=getActivity(item,cmd,named);
+  let ability=named.ability||activity?.save?.ability?.[0]||activity?.check?.ability;
+  if(!ability)ability=rest.map(x=>x.toLowerCase()).find(x=>ABILITY_NAMES[x]||ABILITY_NAMES[x.slice(0,3)]);
+  if(ability)ability=ability.toLowerCase().slice(0,3);
+  let skills=String(named.skill||"").split("/").filter(Boolean);
+  if(!skills.length)skills=rest.map(x=>x.toLowerCase()).filter(x=>SKILL_NAMES[x]||Object.values(SKILL_NAMES).some(v=>v[0].toLowerCase()===x));
+  const dcRaw=named.dc||rest.find(x=>/^\d+$/.test(x));
+  const dc=dcRaw?resolveFormula(dcRaw,actor,item,activity):activity?.save?.dc?.formula||activity?.check?.dc?.formula||null;
+  if(cmd==="save"||cmd==="concentration"){
+    if(!ability&&cmd==="concentration")ability=actor?.system?.attributes?.concentration?.ability||"con";
+    if(!ability)return null;
+    const label=ABILITY_NAMES[ability]||ABILITY_NAMES[ability.slice(0,3)];if(!label)return null;
+    const fmt=named.format|| (rest.includes("long")?"long":"short");
+    const full=cmd==="concentration"?"Concentration":label;
+    return (dc!==null&&dc!==undefined?"DC "+dc+" ":"")+full+(fmt==="long"?(cmd==="concentration"?" saving throw":" saving throw"):"");
+  }
+  const labels=skills.map(s=>SKILL_NAMES[s]?.[0]||Object.values(SKILL_NAMES).find(v=>v[0].toLowerCase()===s)?.[0]||s);
+  if(!ability&&skills[0])ability=SKILL_NAMES[skills[0]]?.[1]||"";
+  const abLabel=ABILITY_NAMES[ability]||"";
+  if(!abLabel&&!labels.length)return null;
+  const name=abLabel+(labels.length?" ("+labels.join(", ")+")":"");
+  const fmt=named.format|| (rest.includes("long")?"long":"short");
+  if(named.passive==="true"||rest.includes("passive"))return (dc?"DC "+dc+" ":"")+"passive "+name+(labels.length?" score":"");
+  return (dc?"DC "+dc+" ":"")+name+(fmt==="long"?" check":"");
+};
+const spellcastingText=actor=>{
+  const spells=(actor?.items||[]).filter(i=>i.type==="spell"&&!i.flags?.dnd5e?.cachedFor).sort((a,b)=>(a.system?.level||0)-(b.system?.level||0)||a.name.localeCompare(b.name));
+  if(!spells.length)return "";
+  const profiles=new Map();
+  for(const spell of spells){
+    const ability=spell.system?.ability||actor.system?.attributes?.spellcasting||"int";
+    const key=(spell.system?.classIdentifier||"")+"|"+ability;
+    if(!profiles.has(key))profiles.set(key,{ability,spells:[]});
+    profiles.get(key).spells.push(spell);
+  }
+  const blocks=[];
+  for(const profile of profiles.values()){
+    const a=profile.ability, label=ABILITY_NAMES[a]||"Intelligence", dc=actorDc(actor,a), hit=actorProf(actor)+abilityMod(actor,a);
+    const groups=new Map(), limited=new Map();
+    for(const spell of profile.spells){
+      const level=Number(spell.system?.level||0), method=spell.system?.method||"spell", uses=spell.system?.uses||{};
+      const recovery=uses.recovery?.[0]?.period, max=Number(uses.max||0);
+      let freq=uses.label||"";
+      if(!freq&&max>0)freq=max+"/"+({day:"Day",dawn:"Dawn",dusk:"Dusk",sr:"Short Rest",lr:"Long Rest",recharge:"Recharge "+(recovery?.formula||6)}[recovery]||"Day");
+      if(method==="innate"||method==="atwill"||freq){
+        if(!freq)freq=method==="atwill"?"At Will":"At Will";
+        if(!limited.has(freq))limited.set(freq,[]);
+        limited.get(freq).push(spell.name);
+      } else {
+        if(!groups.has(level))groups.set(level,[]);
+        groups.get(level).push(spell.name);
+      }
+    }
+    const lines=["The "+(actor.name||"creature")+" casts one of the following spells, using "+label+" as the spellcasting ability (spell save DC "+dc+", "+fmtBonus(hit)+" to hit):"];
+    for(const [level,names] of [...groups].sort((x,y)=>x[0]-y[0])){
+      let slot="";
+      if(level>0){const slots=actor.system?.spells?.["spell"+level];if(slots?.max)slot=" ("+(slots.value??slots.max)+"/"+slots.max+" slots)";}
+      lines.push((level===0?"Cantrips (at will)":level+"th level"+slot)+": "+names.join(", "));
+    }
+    for(const [freq,names] of limited)lines.push(freq+": "+names.join(", "));
+    blocks.push(lines.join("\n"));
+  }
+  return blocks.join("\n\n");
+};
+export function resolveEnrichers(html, actor, ownerItem) {
+  const items=actor?.items||[];
+  let out=String(html||"");
+  out=out.replace(/<p>\s*\[\[\/spellcasting(?:\s+([^\]]+))?\]\]\s*<\/p>/gi,()=>{const text=spellcastingText(actor);return text?"<p>"+text.replace(/\n/g,"</p><p>")+"</p>":"";});
+  out=out.replace(/\[\[\/spellcasting(?:\s+([^\]]+))?\]\]/gi,()=>spellcastingText(actor)||"");
+  out=out.replace(/\[\[(lookup)\s+([^\]]+)\]\](?:\{([^}]*)\})?/gi,(m,cmd,args,label)=>{
+    const parsed=tokenizeOptions(args),path=parsed.rest[0]||"",activity=parsed.named.activity?getActivities(ownerItem).find(a=>(a._id||a.id)===parsed.named.activity):null;
+    let value=resolvePath(path,actor,ownerItem,activity);
+    if(value===undefined||value===null||value==="")return label||path;
+    value=String(value);
+    const style=parsed.named.style||parsed.rest.slice(1).find(x=>["lowercase","uppercase","capitalize"].includes(x));
+    if(style==="lowercase")value=value.toLowerCase();else if(style==="uppercase")value=value.toUpperCase();else if(style==="capitalize")value=value.charAt(0).toUpperCase()+value.slice(1);
+    return value;
+  });
+  out=out.replace(/\[\[\/(attack|damage|heal|save|check|skill|tool|concentration|r|roll|item|award)\b([^\]]*)\]\](?:\{([^}]*)\})?/gi,(m,cmd,args,label)=>{
+    if(label)return label;
+    const lower=cmd.toLowerCase();
+    if(lower==="attack")return enrichAttack(args,actor,ownerItem)||m;
+    if(lower==="damage"||lower==="heal")return enrichDamage(lower,args,actor,ownerItem)||m;
+    if(["save","check","skill","tool","concentration"].includes(lower))return enrichCheckSave(lower==="skill"||lower==="tool"?"check":lower,args,actor,ownerItem)||m;
+    if(lower==="r"||lower==="roll"){
+      const {named,rest}=tokenizeOptions(args),formula=named.formula||rest.filter(x=>!["average","extended"].includes(x)).join(" ");
+      const resolved=resolveFormula(formula,actor,ownerItem,null);if(resolved===null)return m;
+      return named.average==="true"||rest.includes("average")?(average(resolved)??"")+" ("+resolved+")":resolved;
+    }
+    if(lower==="item"){
+      const ref=args.trim().replace(/^@/,""),found=items.find(i=>getItemId(i)===ref.split(".").pop()||i.name.toLowerCase()===ref.toLowerCase());
+      return found?.name||label||ref;
+    }
+    if(lower==="award")return args.replace(/^\s*/,"").replace(/\s+/g," ");
+    return m;
+  });
+  out=out.replace(/\[\[language\s+([^\]]+)\]\](?:\{([^}]*)\})?/gi,(m,id,label)=>label||LANGUAGE_NAMES[id.trim().toLowerCase()]||cap(id.trim()));
+  out=out.replace(/&(?:amp;)?Reference\[([^\]]+)\](?:\{([^}]*)\})?/gi,(m,body,label)=>{
+    if(label)return label;
+    const bits=body.trim().split(/\s+/),key=bits.find(x=>x.includes("="))?.split("=").pop()||bits[0],normalized=key.toLowerCase().replace(/[^a-z]/g,"");
+    return REF_NAMES[normalized]||bits.map(x=>x.replace(/^\w/,c=>c.toUpperCase())).filter(x=>x!=="apply=false").join(" ");
+  });
+  out=out.replace(/@UUID\[([^\]]+)\](?:\{([^}]*)\})?/gi,(m,uuid,label)=>{
+    if(label)return label;
+    const id=uuid.split(".").pop(),found=items.find(i=>getItemId(i)===id);
+    return found?.name||uuid;
+  });
+  out=out.replace(/@(?:Item|item)\[([^\]]+)\](?:\{([^}]*)\})?/g,(m,uuid,label)=>{
+    if(label)return label;const found=items.find(i=>getItemId(i)===uuid.split(".").pop());return found?.name||uuid;
+  });
+  out=out.replace(/@(\w+)\[([^\]]+)\](?:\{([^}]*)\})?/g,(m,kind,ref,label)=>{
+    const found=items.find(i=>getItemId(i)===ref.split(".").pop());
+    return label||found?.name||m;
+  });
+  return out;
+}
+function htmlText(html, actor, ownerItem) {
+  const doc=new DOMParser().parseFromString(resolveEnrichers(html,actor,ownerItem),"text/html");
+  doc.querySelectorAll(".ve-rd__h,section.secret").forEach(e=>e.remove());
+  doc.querySelectorAll("br,p,li,div,tr,h1,h2,h3,h4").forEach(e=>e.append("\n"));
+  return doc.body.textContent.replace(/[ \t\u00a0]+/g," ").replace(/ ?\n ?/g,"\n").replace(/\n{2,}/g,"\n").trim();
 }
 
 /* ---------- 5eTools JSON ---------- */
