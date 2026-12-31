@@ -16,7 +16,7 @@ export const xp = cr => { const n=crNum(cr); return (n>=1 ? XP[n-1]??0 : {0:10,0
 export const cap = s => String(s||'').replace(/^\w/,c=>c.toUpperCase());
 
 export const blank = () => ({name:'New Creature',size:'Medium',type:'humanoid',alignment:'unaligned',ac:10,armor:'',hp:4,hd:'1d8',speed:'30 ft.',
-  abil:Object.fromEntries(AB.map(k=>[k,10])),saves:'',skills:'',vuln:'',resist:'',immune:'',cimmune:'',senses:'passive Perception 10',languages:'',cr:'0',
+  abil:Object.fromEntries(AB.map(k=>[k,10])),saves:'',skills:'',vuln:'',resist:'',immune:'',cimmune:'',senses:'passive Perception 10',languages:'',initiative:'',gear:'',skillMeta:{},cr:'0',
   traits:[],features:[],actions:[],bonus:[],reactions:[],legendary:[],lair:[],regional:[],notes:'',warnings:[]});
 
 /* ---------- Foundry enrichers ---------- */
@@ -28,15 +28,15 @@ function htmlText(html, actor, ownerItem) {
 }
 
 export function fromFoundry(a) {
-  const s=a.system, c=blank(), items=a.items||[], at=s.attributes||{}, tr=s.traits||{}, det=s.details||{};
-  c.name=a.name; c.legendaryIntro=a.flags?.['foundry-character-converter']?.legendaryIntro||''; c.cr=String(det.cr??0); if(c.cr==='0.125')c.cr='1/8'; if(c.cr==='0.25')c.cr='1/4'; if(c.cr==='0.5')c.cr='1/2';
+  const s=a.system, c=blank(), items=a.items||[], at=s.attributes||{}, tr=s.traits||{}, det=s.details||{}, flags=a.flags?.['foundry-character-converter']||{};
+  c.name=a.name; c.spellcastingAbility=s.attributes?.spellcasting||'int'; c.legendaryIntro=flags.legendaryIntro||''; c.cr=String(det.cr??0); if(c.cr==='0.125')c.cr='1/8'; if(c.cr==='0.25')c.cr='1/4'; if(c.cr==='0.5')c.cr='1/2';
   const P=pb(c.cr);
   AB.forEach(k=>c.abil[k]=s.abilities?.[k]?.value??10);
   c.size=SIZES[tr.size]||'Medium';
   c.type=(det.type?.value||det.type?.custom||'creature')+(det.type?.subtype?` (${det.type.subtype})`:'');
   c.alignment=(det.alignment||'unaligned').toLowerCase();
   c.saves=AB.filter(k=>s.abilities?.[k]?.proficient).map(k=>`${cap(k)} ${sign(mod(c.abil[k])+Math.floor(P*s.abilities[k].proficient))}`).join(', ');
-  const bonus=(k)=>{const v=s.skills?.[k]||{};return mod(c.abil[v.ability||SKILLS[k][1]])+Math.floor(P*(v.value||0))+Number(v.bonuses?.check||0)};
+  const bonus=(k)=>{const v=s.skills?.[k]||{},extra=Number(String(v.bonuses?.check??0).replace(/\s+/g,''))||0;return mod(c.abil[v.ability||SKILLS[k][1]])+Math.floor(P*(v.value||0))+extra};
   c.skills=Object.keys(SKILLS).filter(k=>s.skills?.[k]?.value).map(k=>`${SKILLS[k][0]} ${sign(bonus(k))}`).join(', ');
 
   const worn=items.filter(i=>i.type==='equipment'&&i.system.equipped&&['light','medium','heavy','shield','natural'].includes(i.system.type?.value));
@@ -47,7 +47,7 @@ export function fromFoundry(a) {
   if(shield) ac+=shield.system.armor?.value??2;
   c.ac=at.ac?.override||at.ac?.flat||ac;
   c.armor=worn.map(i=>i.name.toLowerCase()).join(', ');
-  c.hp=at.hp?.max??at.hp?.value??0; c.hd=at.hp?.formula||'';
+  c.hp=at.hp?.max??at.hp?.value??0; c.hd=at.hp?.formula||''; c.initiative=at.init?.roll?.bonus!=null?String(at.init.roll.bonus):'';
 
   const mv=at.movement||{}, sp=mv.speeds||mv;
   c.speed=[`${Number(sp.walk)||0} ft.`,...['burrow','climb','fly','swim'].filter(k=>Number(sp[k])).map(k=>`${k} ${sp[k]} ft.`)].join(', ')+(mv.hover?' (hover)':'');
@@ -75,15 +75,16 @@ export function fromFoundry(a) {
     c.warnings.push('Spellcasting was generated from the spell list. Review the calculated ability, save DC, attack bonus, and spell usage groups.');
   }
   c.notes=htmlText(det.biography?.value,a);
+  if(flags.xpAward)c.notes=c.notes.replace(/(?:^|\n)XP Award:\s*[^\n]*/i,'').trim();
   const gear=own.filter(i=>['equipment','consumable','loot'].includes(i.type)&&!worn.includes(i)).map(i=>i.name);
-  if(gear.length) c.warnings.push(`Magic item bonuses are not applied to AC or saves. Check: ${gear.join(', ')}.`);
+  c.gear=gear.join(', '); if(gear.length) c.warnings.push(`Magic item bonuses are not applied to AC or saves. Check: ${gear.join(', ')}.`);
   const unresolved=[...JSON.stringify(c).matchAll(/\[\[[^\]]+\]\]|&(?:amp;)?Reference\[[^\]]+\]|@(?:UUID|Item|item)\[[^\]]+\]/g)].map(m=>m[0]);
   if(unresolved.length)c.warnings.push("Unresolved Foundry enrichers: "+[...new Set(unresolved)].slice(0,8).join("; ")+(unresolved.length>8?"…":""));
-  return c;
+  captureDerived(c);return c;
 }
 
 /* ---------- 5eTools JSON ---------- */
-const tags = (s,rules='2014') => String(s).replace(/\{@h\}/g,'Hit: ').replace(/\{@actSaveFail\}/g,'Failure:').replace(/\{@actSave\s+([^}|]+)(?:\|[^}]*)?\}/g,(m,a)=>`${cap(ABILITY_NAMES[a.toLowerCase()]||a)} saving throw`).replace(/\{@atkr? ([^}]+)\}/g,(m,t)=>{const mode=t.includes('m')&&/m.*r/.test(t)?'Melee or Ranged':t.includes('m')?'Melee':t.includes('r')?'Ranged':'';return rules==='2024'?`${mode} Attack Roll:`:`${mode} ${t.includes('s')?'Spell':'Weapon'} Attack:`})
+const tags = (s,rules='2014') => String(s).replace(/\{@h\}/g,'Hit: ').replace(/\{@actSaveFail\}/g,'Failure:').replace(/\{@actSaveSuccess\}/g,'Success:').replace(/\{@actTrigger\}/g,'Trigger:').replace(/\{@actResponse\}/g,'Response:').replace(/\{@actSave\s+([^}|]+)(?:\|[^}]*)?\}/g,(m,a)=>`${cap(ABILITY_NAMES[a.toLowerCase()]||a)} saving throw`).replace(/\{@atkr? ([^}]+)\}/g,(m,t)=>{const mode=t.includes('m')&&/m.*r/.test(t)?'Melee or Ranged':t.includes('m')?'Melee':t.includes('r')?'Ranged':'';return rules==='2024'?`${mode} Attack Roll:`:`${mode} ${t.includes('s')?'Spell':'Weapon'} Attack:`})
   .replace(/\{@hit ([^}|]+)[^}]*\}/g,(m,n)=>sign(+n)).replace(/\{@dc ([^}|]+)[^}]*\}/g,'DC $1').replace(/\{@recharge ?(\d?)\}/g,(m,n)=>`(Recharge ${n?n+'–6':'6'})`)
   .replace(/\{@\w+ ([^}]+)\}/g,(m,b)=>{const p=b.split('|');return p[2]||p[0]});
 const flat = (e,tag=tags) => typeof e==='string'?tag(e):[e.name&&tag(e.name)+':',e.entry&&flat(e.entry,tag),...(e.entries||e.items||[]).map(x=>flat(x,tag))].filter(Boolean).join(e.name?' ':'\n');
@@ -91,7 +92,7 @@ const words = v => (v||[]).map(x=>typeof x==='string'?x:words(x.resist||x.immune
 
 export function from5e(j) {
   const m=j.monster?.[0]||j, rules=/^(XMM|XPHB|XDMG)/i.test(String(m.source||''))||m.edition==='2024'?'2024':'2014', tag=v=>tags(v,rules), c=blank(), codes={L:'lawful',N:'neutral',C:'chaotic',G:'good',E:'evil',U:'unaligned',A:'any alignment'};
-  c.name=m.name; c.legendaryIntro=m.legendaryHeader||''; c.size=Object.values(SIZES).find(s=>s[0]===[].concat(m.size)[0])||'Medium';
+  c.name=m.name; c.spellcastingAbility=m.spellcasting?.[0]?.ability||'int'; c.legendaryIntro=m.legendaryHeader||''; c.size=Object.values(SIZES).find(s=>s[0]===[].concat(m.size)[0])||'Medium';
   c.type=typeof m.type==='string'?m.type:m.type?.type+(m.type?.tags?` (${m.type.tags.join(', ')})`:'');
   c.alignment=(m.alignment||[]).map(a=>codes[a]||a.special||'').join(' ')||'unaligned';
   const ac=[].concat(m.ac||10)[0]; c.ac=ac.ac??ac; c.armor=ac.from?tag(ac.from.join(', ')):'';
@@ -102,7 +103,7 @@ export function from5e(j) {
   c.skills=Object.entries(m.skill||{}).map(([k,v])=>`${cap(k)} ${v}`).join(', ');
   c.vuln=words(m.vulnerable); c.resist=words(m.resist); c.immune=words(m.immune); c.cimmune=words(m.conditionImmune);
   c.senses=[...(m.senses||[]),`passive Perception ${m.passive??10+mod(c.abil.wis)}`].join(', ');
-  c.languages=(m.languages||[]).join(', '); c.cr=String(m.cr?.cr??m.cr??0);
+  c.languages=(m.languages||[]).join(', '); c.initiative=m.initiative==null?'':String(m.initiative); c.gear=(Array.isArray(m.gear)?m.gear:m.gear?[m.gear]:[]).map(x=>typeof x==='string'?x:x.name||'').filter(Boolean).join(', '); c.cr=String(m.cr?.cr??m.cr??0);
   [['trait','traits'],['feature','features'],['action','actions'],['bonus','bonus'],['reaction','reactions'],['legendary','legendary'],['lair','lair'],['regional','regional']].forEach(([from,to])=>
     c[to]=(m[from]||[]).map(e=>({name:tag(e.name||''),text:(e.entries||[]).map(x=>flat(x,tag)).join('\n')})));
   (m.spellcasting||[]).forEach(sc=>{
@@ -112,102 +113,244 @@ export function from5e(j) {
     Object.entries(sc.spells||{}).forEach(([l,v])=>lines.push(`${+l?'Level '+l:'Cantrips'}: ${v.spells.map(x=>flat(x,tag)).join(', ')}`));
     c[sc.displayAs==='action'?'actions':'traits'].push({name:sc.name,text:lines.join('\n')});
   });
-  return c;
+  captureDerived(c);return c;
 }
 
 /* ---------- Text, Markdown, Homebrewery, PDF text ---------- */
 export function fromText(raw) {
   const c=blank();
-  const cleaned=String(raw).replace(/\\\r?\n/g,'\n').replace(/\\([\\*_#|{}])/g,'$1');
-  const lines=cleaned.replace(/\{\{[^\n]*|\}\}/g,'').replace(/::/g,' ').replace(/[−–]/g,'-').replace(/[*_>#]/g,'').split(/\r?\n/)
-    .map(l=>l.replace(/\|/g,' ').trim()).filter(l=>l&&!/^[:\- ]+$/.test(l));
-  // Drop D&D Beyond column headings and footer lines.
-  for(let i=lines.length-1;i>=0;i--) if(/^((mod|save)(\s+(mod|save))*|proficiency bonus:? *\+?\d+|(habitat|treasure|environment|source):.*)$/i.test(lines[i])) lines.splice(i,1);
-  const text=lines.join('\n'); c.name=lines[0]||c.name;
-  const head=text.match(/^(Tiny|Small|Medium|Large|Huge|Gargantuan)(?: or (?:Small|Medium))? ([^,\n]+), *(.+)$/im);
-  if(head) [,c.size,c.type,c.alignment]=head;
-  const fields={ac:'Armor Class|AC',hp:'Hit Points|HP',speed:'Speed',saves:'Saving Throws',skills:'Skills',vuln:'(?:Damage )?Vulnerabilities',resist:'(?:Damage )?Resistances',cimmune:'Condition Immunities',immune:'(?:Damage )?Immunities',senses:'Senses',languages:'Languages',cr:'Challenge|CR'};
-  let last=0;
+  const cleaned=String(raw).replace(/\\\r?\n/g,'\n').replace(/\\([\\*_#|{}])/g,'$1').replace(/\}\}/g,'');
+  const lines=cleaned.replace(/\{\{monster[^\n]*/gi,'').replace(/::/g,' ').replace(/[−–]/g,'-').replace(/[*_>#]/g,'')
+    .split(/\r?\n/).map(l=>l.replace(/\|/g,' ').trim()).filter(l=>l&&!/^[:\- ]+$/.test(l));
+  const isSection=l=>Object.values(SECTIONS).some(t=>t.toLowerCase()===l.toLowerCase())||/^description$/i.test(l);
+  const fields={ac:'Armor Class|AC',hp:'Hit Points|HP',speed:'Speed',initiative:'Initiative',saves:'Saving Throws',skills:'Skills',vuln:'(?:Damage )?Vulnerabilities',resist:'(?:Damage )?Resistances',cimmune:'Condition Immunities',immune:'(?:Damage )?Immunities',senses:'Senses',languages:'Languages',gear:'Gear|Equipment',cr:'Challenge|CR'};
+  const labelAt=i=>Object.entries(fields).find(([,label])=>new RegExp('^(?:'+label+')\\b','i').test(lines[i]));
+  const metaIndices=lines.map((l,i)=>labelAt(i)?i:-1).filter(i=>i>=0);
+  const descriptorRe=/^(Tiny|Small|Medium|Large|Huge|Gargantuan)(?: or (?:Small|Medium))? ([^,\n]+), *(.+)$/i;
+  const descriptorIndex=lines.findIndex(l=>descriptorRe.test(l));
+  const descriptor=descriptorIndex>=0?lines[descriptorIndex].match(descriptorRe):null;
+  if(descriptor){c.size=descriptor[1];c.type=descriptor[2];c.alignment=descriptor[3];}
+  const ignored=/^(?:monster manual.*|bestiary.*|appendix.*|contents|chapter \d+(?:[:. -].*)?|page \d+(?:.*)?|.*\bpage \d+\b.*|dungeons? & dragons?(?:\s+5e)?|5th edition|description|stat block|\d+)$/i;
+  const beforeMeta=lines.slice(0,metaIndices[0]??lines.length);
+  const candidates=beforeMeta.filter(l=>!ignored.test(l)&&!descriptorRe.test(l));
+  c.name=(descriptorIndex>0?lines[descriptorIndex-1]:candidates[0])||c.name;
+  const endAt=new Map();
+  for(const i of metaIndices){
+    let j=i+1;
+    const fieldKey=labelAt(i)?.[0];
+    while(j<lines.length&&!labelAt(j)&&!isSection(lines[j])&&!descriptorRe.test(lines[j])&&!/^(?:STR|DEX|CON|INT|WIS|CHA)\s+\d{1,2}\b/i.test(lines[j])&&!/^[A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a|from|with|in|into|for))*(?: \([^)]*\))?\./.test(lines[j])){
+      if(fieldKey==='cr'&&!/^(?:proficiency bonus|pb\b|\d+\s*xp\b)/i.test(lines[j]))break;
+      j++;
+    }
+    endAt.set(i,j);
+  }
+  const lastMeta=metaIndices.reduce((m,i)=>Math.max(m,endAt.get(i)-1),-1);
   for(const [k,label] of Object.entries(fields)){
-    const i=lines.findIndex(l=>new RegExp(`^(?:${label})\\b`,'i').test(l));
-    if(i<0){if(['ac','hp','speed','cr'].includes(k))c.warnings.push(`No ${label.replace(/\(\?:|\)\?/g,'').split('|')[0]} line found.`);else c[k]='';continue}
-    c[k]=lines[i].replace(new RegExp(`^(?:${label})\\b[.:]?\\s*`,'i'),''); last=Math.max(last,i);
+    const i=metaIndices.find(x=>new RegExp('^(?:'+label+')\\b','i').test(lines[x]));
+    if(i===undefined){if(['ac','hp','speed','cr'].includes(k))c.warnings.push('No '+label.split('|')[0]+' line found.');continue;}
+    c[k]=lines.slice(i,endAt.get(i)).join(' ').replace(new RegExp('^(?:'+label+')\\b[.:]?\\s*','i'),'').trim();
   }
-  const ac=String(c.ac).match(/(\d+)\s*(?:\((.*)\))?/); c.ac=+ac?.[1]||10; c.armor=ac?.[2]||'';
-  const hp=String(c.hp).match(/(\d+)\s*(?:\((.*)\))?/); c.hp=+hp?.[1]||0; c.hd=hp?.[2]||'';
+  const ac=String(c.ac).match(/(\d+)\s*(?:\((.*)\))?/);c.ac=+ac?.[1]||10;c.armor=ac?.[2]||'';
+  const hp=String(c.hp).match(/(\d+)\s*(?:\((.*)\))?/);c.hp=+hp?.[1]||0;c.hd=hp?.[2]||'';
   c.cr=String(c.cr).match(/[\d/]+/)?.[0]||'0';
-  const immunityParts=String(c.immune||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean), conditions=new Set(['blinded','charmed','deafened','exhaustion','frightened','grappled','incapacitated','invisible','paralyzed','petrified','poisoned','prone','restrained','stunned','unconscious']);
-  const conditionParts=immunityParts.filter(x=>conditions.has(x.toLowerCase())), damageParts=immunityParts.filter(x=>!conditions.has(x.toLowerCase()));
+  const immunityParts=String(c.immune||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean);
+  const conditions=new Set(['blinded','charmed','deafened','exhaustion','frightened','grappled','incapacitated','invisible','paralyzed','petrified','poisoned','prone','restrained','stunned','unconscious']);
+  const conditionParts=immunityParts.filter(x=>conditions.has(x.toLowerCase())),damageParts=immunityParts.filter(x=>!conditions.has(x.toLowerCase()));
   if(conditionParts.length){c.immune=damageParts.join(', ');c.cimmune=[c.cimmune,...conditionParts].filter(Boolean).join(', ');}
-  // D&D Beyond 2025 uses labeled rows: STR 10 +0 +0 (score, modifier, save).
-  // Match by ability name so the two Mod/Save column groups don't shift the scores.
-  const abilityRows = [...text.matchAll(/(?:^|\n)\s*(STR|DEX|CON|INT|WIS|CHA)\s+(\d{1,2})\s+([+\-−–]\d+)\s+([+\-−–]\d+)(?=\s*(?:\n|$))/gim)];
-  const abilityMap = Object.fromEntries(abilityRows.map(m => [m[1].toLowerCase(), m[2]]));
-  const saveMap = Object.fromEntries(abilityRows.map(m => [m[1].toLowerCase(), m[4]]));
-  const sc = [...text.matchAll(/\b(\d{1,2}) *\( *[+\-−–]\d+ *\)/g)];
-  AB.forEach((k, i) => {
-    const fallback = sc.length >= 6 ? sc[i][1] : text.match(new RegExp('\\b' + k + ' +(\\d+)', 'i'))?.[1];
-    const v = abilityMap[k] ?? fallback;
-    if (v) c.abil[k] = +v;
-    else c.warnings.push(k.toUpperCase() + ' score not found.');
-  });
-  if (!c.saves && Object.keys(saveMap).length) {
-    // Only proficient saves differ from the ability modifier.
-    c.saves = AB.filter(k => saveMap[k] !== undefined && Number(saveMap[k]) !== mod(Number(abilityMap[k])))
-      .map(k => cap(k) + ' ' + saveMap[k]).join(', ');
+  const text=lines.join('\n');
+  const abilityRows=[...text.matchAll(/(?:^|\n)\s*(STR|DEX|CON|INT|WIS|CHA)\s+(\d{1,2})\s+([+\-−–]\d+)\s+([+\-−–]\d+)(?=\s*(?:\n|$))/gim)];
+  const abilityMap=Object.fromEntries(abilityRows.map(m=>[m[1].toLowerCase(),m[2]])),saveMap=Object.fromEntries(abilityRows.map(m=>[m[1].toLowerCase(),m[4]]));
+  const scores=[...text.matchAll(/\b(\d{1,2}) *\( *[+\-−–]\d+ *\)/g)];
+  AB.forEach((k,i)=>{const fallback=scores.length>=6?scores[i][1]:text.match(new RegExp('\\b'+k+' +(\\d+)','i'))?.[1];const v=abilityMap[k]??fallback;if(v)c.abil[k]=+v;else c.warnings.push(k.toUpperCase()+' score not found.');});
+  if(!c.saves&&Object.keys(saveMap).length)c.saves=AB.filter(k=>saveMap[k]!==undefined&&Number(saveMap[k])!==mod(Number(abilityMap[k]))).map(k=>cap(k)+' '+saveMap[k]).join(', ');
+  const entryPattern=/^([A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a|from|with|in|into|for|on|at|by))*(?: \([^)]*\))?)\.(?: +(.*))?$/;
+  let sec='traits',cur=null,description=false,intro=[];
+  for(const l of lines.slice(lastMeta+1)){
+    if(/^(?:STR|DEX|CON|INT|WIS|CHA)\s+\d{1,2}\b/i.test(l))continue;
+    if(/^description$/i.test(l)){sec='notes';cur=null;description=true;continue;}
+    const heading=Object.entries(SECTIONS).find(([,name])=>name.toLowerCase()===l.toLowerCase());
+    if(heading){sec=heading[0];cur=null;description=false;continue;}
+    const match=l.match(entryPattern);
+    if(match&&!conditions.has(match[1].toLowerCase())){
+      if(sec==='legendary'&&intro.length){c.legendaryIntro=intro.join(' ');intro=[];}
+      cur={name:match[1],text:match[2]||''};c[sec].push(cur);description=false;
+    }else if(sec==='legendary'&&!cur&&!description)intro.push(l);
+    else if(description)c.notes+=(c.notes?'\n':'')+l;
+    else if(cur)cur.text+=(/^(At will|\d\/day|Cantrips|Level \d|\d(st|nd|rd|th) level|- )/i.test(l)?'\n':cur.text?' ':'')+l;
+    else{cur={name:'',text:l};c[sec].push(cur);c.warnings.push('Review unclassified imported text: '+l.slice(0,100));}
   }
-  let sec='traits',cur;
-  for(const l of lines.slice(last+1)){
-    const h=Object.entries(SECTIONS).find(([,t])=>t.toLowerCase()===l.toLowerCase());
-    if(h){sec=h[0];cur=null;continue}
-    const m=l.match(/^([A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a|from))*(?: \([^)]*\))?)\.(?: +(.*))?$/);
-    if(m&&!/^Prone$/i.test(m[1])){cur={name:m[1],text:m[2]||''};c[sec].push(cur)}
-    else if(cur) cur.text+=(/^(At will|\d\/day|Cantrips|Level \d|\d(st|nd|rd|th) level|- )/i.test(l)?'\n':cur.text?' ':'')+l;
-    else {cur={name:'',text:l};c[sec].push(cur)}
-  }
-  return c;
+  if(intro.length)c.legendaryIntro=intro.join(' ');
+  captureDerived(c);return c;
 }
-
 /* ---------- Exports ---------- */
-const stats = c => [['Saving Throws',c.saves],['Skills',c.skills],['Damage Vulnerabilities',c.vuln],['Damage Resistances',c.resist],['Damage Immunities',c.immune],['Condition Immunities',c.cimmune],['Senses',c.senses],['Languages',c.languages||'—'],['Challenge',`${c.cr} (${xp(c.cr)} XP)`]].filter(x=>x[1]);
+const stats = c => [['Initiative',c.initiative],['Gear',c.gear],['Saving Throws',c.saves],['Skills',c.skills],['Damage Vulnerabilities',c.vuln],['Damage Resistances',c.resist],['Damage Immunities',c.immune],['Condition Immunities',c.cimmune],['Senses',c.senses],['Languages',c.languages||'—'],['Challenge',`${c.cr} (${xp(c.cr)} XP)`]].filter(x=>x[1]);
 const top = c => [['Armor Class',c.ac+(c.armor?` (${c.armor})`:'')],['Hit Points',c.hp+(c.hd?` (${c.hd})`:'')],['Speed',c.speed]];
 const scores = c => AB.map(k=>`${c.abil[k]} (${sign(mod(c.abil[k]))})`);
 const meta = c => `${c.size} ${c.type}, ${c.alignment}`;
 const body = (c,head,entry,gap) => Object.entries(SECTIONS).filter(([k])=>c[k].length).map(([k,t])=>(k==='traits'?'':head(t))+(k==='legendary'&&c.legendaryIntro?c.legendaryIntro+gap:'')+c[k].map(entry).join(gap)).join(gap);
 
-export const toText = c => [c.name,meta(c),...top(c).map(x=>x.join(' ')),'STR DEX CON INT WIS CHA',scores(c).join(' '),...stats(c).map(x=>x.join(' ')),
-  c.legendaryIntro||'',body(c,t=>t+'\n',e=>(e.name?e.name+'. ':'')+e.text,'\n')].filter(Boolean).join('\n');
+export const toText = c => [c.name,meta(c),...top(c).map(x=>x.join(' ')),'STR DEX CON INT WIS CHA',scores(c).join(' '),...stats(c).map(x=>x.join(' ')),body(c,t=>t+'\n',e=>(e.name?e.name+'. ':'')+e.text,'\n')].filter(Boolean).join('\n');
 const table = c => `| STR | DEX | CON | INT | WIS | CHA |\n|:-:|:-:|:-:|:-:|:-:|:-:|\n|${scores(c).join('|')}|`;
 export const toMarkdown = c => `# ${c.name}\n\n*${meta(c)}*\n\n${top(c).map(([k,v])=>`**${k}** ${v}`).join('  \n')}\n\n${table(c)}\n\n${stats(c).map(([k,v])=>`**${k}** ${v}`).join('  \n')}\n\n`+
-  (c.legendaryIntro?`**Legendary Actions** ${c.legendaryIntro}\n\n`: '')+body(c,t=>`## ${t}\n\n`,e=>(e.name?`***${e.name}.*** `:'')+e.text.replace(/\n/g,'  \n'),'\n\n');
+  body(c,t=>`## ${t}\n\n`,e=>(e.name?`***${e.name}.*** `:'')+e.text.replace(/\n/g,'  \n'),'\n\n');
 export const toBrewery = c => `{{monster,frame\n## ${c.name}\n*${meta(c)}*\n___\n${top(c).map(([k,v])=>`**${k}** :: ${v}`).join('\n')}\n___\n${table(c)}\n___\n${stats(c).map(([k,v])=>`**${k}** :: ${v}`).join('\n')}\n___\n`+
-  (c.legendaryIntro?`### Legendary Actions\n${c.legendaryIntro}\n`: '')+body(c,t=>`### ${t}\n`,e=>(e.name?`***${e.name}.*** `:'')+e.text.replace(/\n/g,'\n:\n'),'\n:\n')+'\n}}';
+  body(c,t=>`### ${t}\n`,e=>(e.name?`***${e.name}.*** `:'')+e.text.replace(/\n/g,'\n:\n'),'\n:\n')+'\n}}';
 
 const split = s => s.split(/[,;]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
 const bonuses = s => Object.fromEntries([...s.matchAll(/([A-Za-z ]+?) *([+-]\d+)/g)].map(m=>[m[1].replace(/^[, ]+/,'').toLowerCase(),m[2]]));
 const speeds = s => Object.fromEntries(s.split(',').map(p=>p.match(/(burrow|climb|fly|swim)?\s*(\d+)/i)).filter(Boolean).map(m=>[(m[1]||'walk').toLowerCase(),+m[2]]));
 
+const captureSkillMeta=c=>{
+  const values=bonuses(c.skills),meta={},proficiency=pb(c.cr);
+  for(const [id,[name,ability]] of Object.entries(SKILLS)){
+    const target=values[name.toLowerCase()];
+    if(target===undefined)continue;
+    const difference=Number(target)-mod(c.abil[ability]),rank=difference>=2*proficiency?2:difference>=proficiency?1:0;
+    meta[id]={name,ability,rank,extra:difference-proficiency*rank};
+  }
+  c.skillMeta=meta;
+};
+const captureAttackMeta=c=>{
+  for(const section of Object.keys(SECTIONS))for(const entry of c[section]||[]){
+    const m=String(entry.text||'').match(/\b(Melee|Ranged)(?:\s+(Weapon|Spell))?\s+Attack(?:\s+Roll)?:\s*([+-]\s*\d+)/i);
+    if(!m)continue;
+    const ability=/spell/i.test(m[2]||'')?(c.spellcastingAbility||'int'):m[1].toLowerCase()==='ranged'?'dex':'str';
+    const target=Number(m[3].replace(/\s/g,'')),difference=target-mod(c.abil[ability]),proficiency=pb(c.cr);
+    const rank=difference>=2*proficiency?2:difference>=proficiency?1:0;
+    if(rank>0)entry.attackMeta={ability,rank,extra:difference-proficiency*rank};
+  }
+};
+export function captureDerived(c){captureSkillMeta(c);captureAttackMeta(c);return c;}
+export function recalculateDerived(c){
+  const meta=c.skillMeta||{},proficiency=pb(c.cr);
+  for(const [id,data] of Object.entries(meta)){
+    const target=mod(c.abil[data.ability])+proficiency*data.rank+Number(data.extra||0);
+    const pattern=new RegExp('('+data.name+'\\s+)[+-]\\s*\\d+','i');
+    c.skills=String(c.skills||'').replace(pattern,'$1'+sign(target));
+  }
+  const perception=meta.prc;
+  if(/passive Perception\s+\d+/i.test(c.senses||'')){
+    const bonus=perception?mod(c.abil.wis)+proficiency*perception.rank+Number(perception.extra||0):mod(c.abil.wis);
+    c.senses=String(c.senses).replace(/(passive Perception\s+)\d+/i,'$1'+(10+bonus));
+  }
+  for(const section of Object.keys(SECTIONS))for(const entry of c[section]||[]){
+    if(!entry.attackMeta)continue;
+    const a=entry.attackMeta,ability=a.ability==='spellcasting'?(c.spellcastingAbility||'int'):a.ability;
+    const target=mod(c.abil[ability])+proficiency*a.rank+Number(a.extra||0);
+    entry.text=String(entry.text||'').replace(/(\b(?:Melee|Ranged)(?:\s+(?:Weapon|Spell))?\s+Attack(?:\s+Roll)?:\s*)[+-]\s*\d+/i,'$1'+sign(target));
+  }
+  return c;
+}
+
+
 export function to5e(c) {
   const al=c.alignment.toLowerCase(), codes={lawful:'L',chaotic:'C',neutral:'N',good:'G',evil:'E',unaligned:'U'};
   const m={name:c.name,source:'Homebrew',size:[c.size[0]],type:c.type.toLowerCase(),alignment:al.startsWith('any')?['A']:al.split(' ').map(w=>codes[w]).filter(Boolean),
     ac:[c.armor?{ac:c.ac,from:[c.armor]}:c.ac],hp:{average:c.hp,formula:c.hd},speed:speeds(c.speed),...c.abil,save:bonuses(c.saves),skill:bonuses(c.skills),
-    passive:+c.senses.match(/passive Perception (\d+)/i)?.[1]||10,senses:split(c.senses).filter(x=>!x.startsWith('passive')),languages:c.languages?c.languages.split(', '):[],cr:c.cr};
+    passive:+c.senses.match(/passive Perception (\d+)/i)?.[1]||10,senses:split(c.senses).filter(x=>!x.startsWith('passive')),languages:c.languages?c.languages.split(', '):[],initiative:c.initiative||undefined,gear:c.gear?c.gear.split(/[,;]/).map(x=>x.trim()).filter(Boolean):undefined,cr:c.cr};
   [['vulnerable',c.vuln],['resist',c.resist],['immune',c.immune],['conditionImmune',c.cimmune]].forEach(([k,v])=>{if(v)m[k]=split(v)});
   [['trait','traits'],['feature','features'],['action','actions'],['bonus','bonus'],['reaction','reactions'],['legendary','legendary'],['lair','lair'],['regional','regional']].forEach(([k,f])=>{if(c[f].length)m[k]=c[f].map(e=>({name:e.name,entries:e.text.split('\n')}))});
   if(c.legendaryIntro)m.legendaryHeader=c.legendaryIntro;
   return {_meta:{sources:[{json:'Homebrew',abbreviation:'HB',full:'Homebrew'}]},monster:[m]};
 }
 
-export function toFoundry(c) {
+
+const enrichDescriptionText=(text,c)=>{
+  let out=String(text||'');
+  const escapePattern=value=>value.split('').map(ch=>'.*+?^${}()|[]\\'.includes(ch)?'\\'+ch:ch).join('');
+  for(const phrase of String(c.languages||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean)){
+    const found=Object.entries(LANGUAGE_NAMES).find(([,name])=>name.toLowerCase()===phrase.toLowerCase());
+    if(!found)continue;
+    const id=found[0],pattern=new RegExp('(speaks?|understands?|communicates? in)\\s+'+escapePattern(phrase)+'\\b','gi');
+    out=out.replace(pattern,(match,prefix)=>prefix+' [[language '+id+']]');
+  }
+  if(c.name&&c.name.length>2)out=out.replace(new RegExp(escapePattern(c.name),'gi'),'[[lookup @name]]');
+  const itemNames=Object.keys(SECTIONS).flatMap(section=>(c[section]||[]).map(entry=>entry.name)).filter(Boolean).sort((a,b)=>b.length-a.length);
+  for(const name of itemNames)if(name.length>2&&!/[\[\]]/.test(name))out=out.replace(new RegExp('\\b'+escapePattern(name)+'\\b','gi'),'[[/item '+name+']]');
+  const conditions=['blinded','charmed','deafened','exhaustion','frightened','grappled','incapacitated','invisible','paralyzed','petrified','poisoned','prone','restrained','stunned','unconscious'];
+  for(const condition of conditions)out=out.replace(new RegExp('\\b'+condition+'\\b','gi'),'&Reference[condition='+condition+' apply=false]');
+  const damageTypes=['acid','bludgeoning','cold','fire','force','lightning','necrotic','piercing','poison','psychic','radiant','slashing','thunder'];
+  for(const type of damageTypes)out=out.replace(new RegExp('\\b'+type+'(?=\\s+damage\\b)','gi'),'&Reference[damage='+type+']');
+  return out;
+};
+export function toFoundry(c,edition) {
+  const ruleOpt=edition==='14'||edition==='2014'||edition===2014?' rules=2014':edition==='24'||edition==='2024'||edition===2024?' rules=2024':'';
   const id=()=>Array.from({length:16},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[Math.random()*36|0]).join('');
-  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  const saves=bonuses(c.saves), sk=bonuses(c.skills), t=v=>({value:[],custom:v});
-  const items=Object.keys(SECTIONS).flatMap(k=>c[k].map(e=>{const a=id(), type={actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary'}[k];
-    return {_id:id(),name:e.name||'Feature',type:'feat',img:'icons/svg/item-bag.svg',flags:{'foundry-character-converter':{section:k}},system:{type:{value:'monster'},description:{value:e.text.split('\n').map(p=>`<p>${esc(p)}</p>`).join('')},activities:type?{[a]:{_id:a,type:'utility',activation:{type,value:1}}}:{}}}}));
-  return {name:c.name,type:'npc',img:'icons/svg/mystery-man.svg',flags:{'foundry-character-converter':{legendaryIntro:c.legendaryIntro||''}},items,effects:[],system:{
+  const esc=s=>String(s??'').replace(/&(?!Reference\[)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const saves=bonuses(c.saves),sk=bonuses(c.skills),t=v=>({value:[],custom:v});
+  const parseAttack=(text)=>{
+    const m=text.match(/\b(Melee|Ranged)(?:\s+(Weapon|Spell))?\s+Attack(?:\s+Roll)?:\s*([+-]\s*\d+)\s*(?:to hit)?(?:,\s*(reach|range)\s*([\d.]+(?:\/[\d.]+)?)\s*(?:ft\.?|self))?(?:,\s*(one|\d+)\s+(?:targets?|creatures?))?/i);
+    if(!m)return null;
+    const distances=String(m[5]||'').split('/');
+    return {mode:m[1].toLowerCase(),classification:/spell/i.test(m[2]||'')?'spell':'weapon',bonus:Number(m[3].replace(/\s/g,'')),distanceType:(m[4]||'').toLowerCase(),distance:Number(distances[0])||null,longDistance:Number(distances[1])||null,count:m[6]==='one'?1:Number(m[6])||1};
+  };
+  const parseDamage=(text)=>{
+    const m=text.match(/\b(?:Hit|Failure|Success|Effect):\s*(?:(\d+)\s*)?\(([^)]+)\)\s*([a-z]+)\s+damage\b/i);
+    if(m)return {average:m[1]?Number(m[1]):null,formula:m[2].trim(),type:m[3].toLowerCase(),start:m.index,end:m.index+m[0].length};
+    const direct=text.match(/\b(?:Hit|Failure|Success|Effect):\s*((?:\d+d\d+|\d+)(?:\s*[+-]\s*\d+)?)\s+([a-z]+)\s+damage\b/i);
+    if(direct)return {average:null,formula:direct[1].trim(),type:direct[2].toLowerCase(),start:direct.index,end:direct.index+direct[0].length};
+    return null;
+  };
+  const damagePart=(formula,type)=>({custom:{enabled:true,formula:String(formula)},types:[type]});
+  const buildEntry=(section,e)=>{
+    const activityId=id(),attack=parseAttack(e.text),damage=parseDamage(e.text);
+    const save=e.text.match(/\bDC\s*(\d+)\s+((?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma))\s+saving throw\b/i);
+    const check=e.text.match(/\bDC\s*(\d+)\s+((?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma))(?:\s*\(([^)]+)\))?\s+check\b/i);
+    const heal=e.text.match(/\b(?:regains?|restores?)\s+(\d+)\s*\(([^)]+)\)\s+hit points\b/i);
+    let activity=null,description=e.text,range={units:'ft'},systemRange={units:'ft'};
+    if(attack){
+      if(attack.distanceType==='reach'){range.value=attack.distance;systemRange.reach=attack.distance;}
+      if(attack.distanceType==='range'){range.value=attack.distance;systemRange.value=attack.distance;if(attack.longDistance)systemRange.long=attack.longDistance;}
+      activity={_id:activityId,type:'attack',activation:{type:({actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary',lair:'lair'}[section]||'action'),value:1},
+        attack:{flat:!e.attackMeta,bonus:String(e.attackMeta?Math.max(0,e.attackMeta.rank-1)*pb(c.cr)+Number(e.attackMeta.extra||0):attack.bonus),ability:e.attackMeta?.ability||(attack.mode==='ranged'?'dex':'str'),type:{value:attack.mode,classification:attack.classification}},
+        range,target:{affects:{count:String(attack.count),type:'creature'}},damage:{includeBase:false,parts:damage?[damagePart(damage.formula,damage.type)]:[]}};
+      const prefix=e.text.match(/\b(?:Melee|Ranged)(?:\s+(?:Weapon|Spell))?\s+Attack:\s*.*?,\s*(?:one|\d+)\s+targets?\./i)||e.text.match(/\b(?:Melee|Ranged)(?:\s+(?:Weapon|Spell))?\s+Attack\s+Roll:\s*.*?(?:ft\.|self)/i);
+      if(damage)description=description.slice(0,damage.start)+'[[/damage activity='+activityId+' format=extended'+ruleOpt+']]' +description.slice(damage.end);
+      if(prefix)description=description.replace(prefix[0],'[[/attack activity='+activityId+' format=extended'+ruleOpt+']].');
+    }else if(save){
+      const ability=save[2].slice(0,3).toLowerCase();
+      activity={_id:activityId,type:'save',activation:{type:({actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary',lair:'lair'}[section]||'action'),value:1},
+        save:{ability:[ability],dc:{formula:String(save[1])}},target:{affects:{count:'1',type:'creature'}}};
+      if(damage){activity.damage={onSave:'half',parts:[damagePart(damage.formula,damage.type)]};description=description.slice(0,damage.start)+'[[/damage activity='+activityId+' format=extended'+ruleOpt+']]'+description.slice(damage.end);}
+      description=description.replace(save[0],'[[/save activity='+activityId+' format=long]]');
+    }else if(check){
+      const ability=check[2].slice(0,3).toLowerCase();
+      activity={_id:activityId,type:'check',activation:{type:({actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary',lair:'lair'}[section]||'action'),value:1},
+        check:{ability,associated:check[3]?[Object.entries(SKILLS).find(([,entry])=>entry[0].toLowerCase()===check[3].toLowerCase())?.[0]||check[3].toLowerCase()]:[],dc:{formula:String(check[1])}}};
+      if(damage)activity.damage={includeBase:false,parts:[damagePart(damage.formula,damage.type)]};
+      if(damage)description=description.slice(0,damage.start)+'[[/damage activity='+activityId+' format=extended'+ruleOpt+']]'+description.slice(damage.end);
+      description=description.replace(check[0],'[[/check activity='+activityId+' format=long'+ruleOpt+']]' );
+    }else if(heal){
+      activity={_id:activityId,type:'heal',activation:{type:({actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary',lair:'lair'}[section]||'action'),value:1},
+        healing:damagePart(heal[2],'healing'),target:{affects:{count:'1',type:'creature'}}};
+      description=description.replace(heal[0],heal[0]+' ([[/heal activity='+activityId+' format=short'+ruleOpt+']])');
+    }else if(damage){
+      activity={_id:activityId,type:'damage',activation:{type:({actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary',lair:'lair'}[section]||'action'),value:1},
+        damage:{includeBase:false,parts:[damagePart(damage.formula,damage.type)]}};
+      description=description.slice(0,damage.start)+'[[/damage activity='+activityId+' format=extended'+ruleOpt+']]'+description.slice(damage.end);
+    }
+    return {activity,description,systemRange};
+  };
+  const items=Object.keys(SECTIONS).flatMap(section=>c[section].map(e=>{
+    const built=buildEntry(section,e),activities=built.activity?{[built.activity._id]:built.activity}:{};
+    return {_id:id(),name:e.name||'Feature',type:'feat',img:'icons/svg/item-bag.svg',
+      flags:{'foundry-character-converter':{section}},
+      system:{type:{value:'monster'},range:built.systemRange,description:{value:enrichDescriptionText(built.description,c).split('\n').map(p=>'<p>'+esc(p)+'</p>').join('')},activities}};
+  }));
+  const gearItems=String(c.gear||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean).map(name=>({_id:id(),name,type:'loot',img:'icons/svg/item-bag.svg',system:{description:{value:''}}}));
+  items.push(...gearItems);
+  const senses=String(c.senses||'').match(/\b(blindsight|darkvision|tremorsense|truesight)\s+(\d+)\s*ft/gi)||[];
+  const senseRanges={};
+  for(const entry of senses){const m=entry.match(/(blindsight|darkvision|tremorsense|truesight)\s+(\d+)/i);if(m)senseRanges[m[1].toLowerCase()]=Number(m[2]);}
+  const special=String(c.senses||'').replace(/\b(?:blindsight|darkvision|tremorsense|truesight)\s+\d+\s*ft\.?,?\s*/gi,'').replace(/,?\s*passive Perception \d+/i,'').trim();
+  const init=String(c.initiative||'').trim().replace(/\s/g,'');
+  return {name:c.name,type:'npc',img:'icons/svg/mystery-man.svg',flags:{'foundry-character-converter':{legendaryIntro:c.legendaryIntro||'',xpAward:true}},items,effects:[],system:{
     abilities:Object.fromEntries(AB.map(k=>[k,{value:c.abil[k],proficient:(k in saves)||(FULL[k].toLowerCase() in saves)?1:0}])),
-    attributes:{ac:{flat:c.ac,calc:'natural'},hp:{value:c.hp,max:c.hp,formula:c.hd},movement:{...speeds(c.speed),units:'ft'},senses:{special:c.senses}},
-    details:{alignment:c.alignment,cr:crNum(c.cr),type:{value:c.type.toLowerCase()},biography:{value:`<p>${esc(c.notes)}</p>`}},
-    skills:Object.fromEntries(Object.entries(SKILLS).filter(([,[n]])=>Object.prototype.hasOwnProperty.call(sk,n.toLowerCase())).map(([k,[name,ability]])=>{const target=Number(sk[name.toLowerCase()]),base=mod(c.abil[ability]),prof=pb(c.cr),rank=Math.abs(target-base)>=2*prof?2:1,extra=target-base-prof*rank;return [k,{value:rank,bonuses:{check:extra}}]})),
+    attributes:{spellcasting:c.spellcastingAbility||'int',ac:{flat:c.ac,calc:'natural'},hp:{value:c.hp,max:c.hp,formula:c.hd},movement:{...speeds(c.speed),units:'ft'},senses:{ranges:senseRanges,special,units:'ft'},init:init?{ability:'dex',roll:{bonus:init}}:undefined},
+    details:{alignment:c.alignment,cr:crNum(c.cr),type:{value:c.type.toLowerCase()},biography:{value:'<p>'+esc(c.notes)+'</p><p>XP Award: [[/award '+xp(c.cr)+'xp]]</p>'}},
+    skills:Object.fromEntries(Object.entries(SKILLS).filter(([,[n]])=>Object.prototype.hasOwnProperty.call(sk,n.toLowerCase())).map(([k,[name,ability]])=>{
+      const target=Number(sk[name.toLowerCase()].replace(/\s/g,'')),base=mod(c.abil[ability]),prof=pb(c.cr),rank=Math.abs(target-base)>=2*prof?2:1,extra=target-base-prof*rank;
+      return [k,{value:rank,bonuses:{check:extra}}];
+    })),
     traits:{size:Object.keys(SIZES).find(k=>SIZES[k]===c.size),dv:t(c.vuln),dr:t(c.resist),di:t(c.immune),ci:t(c.cimmune),languages:t(c.languages)}}};
 }

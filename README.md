@@ -4,12 +4,12 @@ A browser-based tool for importing, editing, converting, and exporting D&D 5e NP
 
 ## Features
 
-- Import creature statblocks from Foundry actor JSON, 5eTools JSON, plain text, Markdown, and PDFs with extractable text.
+- Import creature statblocks from Foundry actor JSON, 5eTools JSON, plain text, Markdown, Homebrewery, and PDFs with extractable text. Pasting into the start area, the Paste text dialog, or the page imports immediately; Undo restores the prior creature.
 - Edit creature names, size, type, alignment, armor class, hit points, speed, ability scores, saves, skills, resistances, immunities, senses, languages, challenge rating, and feature text.
 - Add fields that are absent from the imported statblock, including resistances and immunities.
 - Add and remove Traits, Features, Actions, Bonus Actions, Reactions, Legendary Actions, Lair Actions, and Regional Effects.
 - Switch between 2014- and 2024-style statblock presentation, and choose a one- or two-column editor layout. Two-column flow keeps individual traits and actions together rather than splitting an entry across columns.
-- Export or copy Foundry JSON, 5eTools JSON, plain text, Markdown, and Homebrewery-style Markdown.
+- Export or copy Foundry JSON, 5eTools JSON, plain text, Markdown, and Homebrewery-style Markdown. Foundry export creates attack, save, check, damage, and healing activities when the statblock text contains recognizable mechanics, and links applicable items, languages, actor names, conditions, and damage types with dnd5e enrichers.
 - Print a statblock or use the browser's print dialog to save it as a PDF.
 - Keep creatures in a browser-based Library, with undo for editing actions.
 - Import files by selecting them or dragging and dropping them into the page.
@@ -56,24 +56,24 @@ You can run it using a static web server or host it with a static-site service s
 ## Notes and limitations
 
 - The converter focuses on NPCs and monsters; player character sheet conversion is outside its scope.
-- Foundry round-trips preserve the converter's original section placement and skill modifiers. Other source-specific fields and markup may still require review.
-- Foundry enrichers are resolved into static text using the exported Actor and owning Item data. Supported commands include attack, damage, heal, save, check, skill, tool and vehicle checks, concentration, roll, item, lookup, language, references, and spellcasting.
-- Item-linked attack and damage enrichers use the owning weapon or feature's activities, base damage, versatile damage, ability modifiers, proficiency bonus, range, target, and damage types where those values are present in the export. Explicit formulas, multiple damage parts, averages, thrown attacks, and 2014/2024 extended attack formats are also supported.
+- Foundry round-trips preserve the converter's original section placement, legendary-action introduction, gear, initiative, structured senses, and skill modifiers. Wrapped or unclassified imported text is retained and shown in the warning list for review.
+- Foundry enrichers are resolved into static text using the exported Actor and owning Item data. Supported commands include attack, award, damage, heal, save, check, skill, tool and vehicle checks, concentration, roll, item, lookup, language, references, and spellcasting. Foundry export uses interactive activity-linked enrichers for common recognizable mechanics. Foundry exports include a clickable XP award enricher for the creature's challenge rating; it only awards XP when the DM activates it. Currency awards are never guessed. Unusual or ambiguous prose remains editable rather than receiving a guessed activity.
+- Generated attack activities preserve the recognized attack bonus, range, target, and one damage formula/type; damage and healing formulas are stored using Foundry's activity data fields. The selected 2014/2024 edition is passed to extended attack, damage, and check enrichers. Existing activity-linked enrichers can use an item's base and versatile damage, ability modifiers, proficiency bonus, range, target, and damage types. Recognized attack bonuses, skill bonuses, and passive Perception are recalculated when relevant ability scores or CR change. Complex multi-part damage, thrown attacks, and unusual activity wording should be reviewed in Foundry.
 - The spellcasting enricher is converted into a static spellcasting block using exported spell Items, spellcasting ability, derived save DC and attack bonus, spell slots, innate-use frequencies, and linked Cast activity uses.
 - Foundry's interactive roll dialogs, tooltips, condition application, item-use actions, and other live behavior cannot be reproduced in a static statblock. They are replaced with readable text.
-- Formulas requiring unavailable data or unsupported roll syntax are left intact and listed in the import warnings so they can be reviewed.
+- Formulas requiring unavailable data or unsupported roll syntax are left intact for manual review. Unclassified imported lines are retained, highlighted in the editor, and included in the warning list.
 - PDF import depends on the PDF containing selectable/extractable text and may need manual cleanup.
 - The 2014/2024 selector changes statblock presentation; it does not automatically rewrite a creature's rules or mechanics from one edition to the other.
 
 ## Regression tests
 
-The project includes dependency-free Node.js regression tests for Foundry enricher conversion. Run them with:
+The project includes Node.js regression tests for format conversion and Foundry enrichers, representative 2014/2024/PDF-copy text fixtures, and Playwright browser tests for paste, editing, Undo, Library synchronization, and mobile popover placement. The 2014/2024/PDF fixtures exercise representative layouts; they are not verbatim D&D Beyond clipboard captures. Run them with:
 
 ```bash
 npm test
 ```
 
-GitHub Actions runs the same tests on pushes and pull requests.
+GitHub Actions installs Playwright and Chromium, then runs the same tests on pushes and pull requests.
 
 ## Project files
 

@@ -15,7 +15,7 @@ test("internal reorder drops do not reach the import drop handler", () => {
 });
 
 test("2024 statblocks include the editable Saving Throws row", () => {
-  assert.ok(html.includes("Object.keys(FIELDS).slice(3).map(row)"));
+  assert.ok(html.includes("Object.keys(FIELDS).slice(3).filter(p=>!(v24&&p==='initiative')).map(row)"));
   assert.equal(html.includes("Object.keys(FIELDS).slice(v24?4:3)"), false);
 });
 
@@ -28,8 +28,10 @@ test("Library persistence is not performed by the per-keystroke save function", 
 });
 
 test("pasting outside an editable field no longer imports over the open creature", () => {
-  assert.ok(html.includes("if(e.target.isContentEditable||e.target.closest('textarea,input,[contenteditable=true]'))return"));
-  assert.equal(html.includes("if(t&&load(t))"), false);
+  assert.ok(html.includes("if(e.target.isContentEditable||e.target.closest('[contenteditable=true]'))return"));
+  assert.ok(html.includes("e.clipboardData?.getData('text/plain')"));
+  assert.ok(html.includes("if(load(text))"));
+  assert.ok(html.includes("if(e.target.closest('input,select,button,a'))return"));
 });
 
 test("paste text is available from the toolbar and opens the existing paste dialog", () => {
