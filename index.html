@@ -92,7 +92,7 @@ for(const k of Object.keys(C.SECTIONS))c[k]??=[];
 const LIB='creature-lib';
 const readLib=()=>{try{return JSON.parse(localStorage.getItem(LIB))||{}}catch{return {}}};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const store=list=>{try{const l=readLib();for(const x of list)l[x.id??=newId()]=x;localStorage.setItem(LIB,JSON.stringify(l))}catch{c.warnings=['Browser storage is full or blocked. Download your work to keep it.']}};
+const store=list=>{try{const l=readLib();for(const x of list){const signature=v=>JSON.stringify({...v,id:undefined});const match=Object.values(l).find(v=>signature(v)===signature(x));if(match)x.id=match.id;else x.id??=newId();l[x.id]=x}localStorage.setItem(LIB,JSON.stringify(l))}catch{c.warnings=['Browser storage is full or blocked. Download your work to keep it.']}};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({c,opt}))}catch{}};
 const SIZE=['Tiny','Small','Medium','Large','Huge','Gargantuan'];
 const size=(v,fallback='Medium')=>{const t=String(v??'').trim().toLowerCase();return t&&SIZE.find(s=>s.toLowerCase().startsWith(t))||fallback};
@@ -158,7 +158,7 @@ $('add').onclick=e=>{
   const {add,field}=e.target.dataset;if(!add&&!field)return;
   snap();started=true;
   if(add)c[add].push({name:'New feature',text:'Describe it.'});else shown.add(field);
-  render();$('add').hidePopover();
+  render();if(libraryEligible)store([c]);$('add').hidePopover();
   const el=$('sheet').querySelector(`[data-p="${add?`${add}.${c[add].length-1}.name`:field}"]`);
   el?.focus();if(el)getSelection().selectAllChildren(el);
 };
@@ -181,8 +181,8 @@ $('sheet').addEventListener('focusout',e=>{
 $('sheet').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.p&&!e.target.dataset.p.endsWith('text')){e.preventDefault();e.target.blur()}});
 $('sheet').addEventListener('click',e=>{
   const move=e.target.closest('[data-move]')?.dataset.move;
-  if(move){const [k,i,delta]=move.split('.'),from=+i,to=from+(+delta);if(to<0||to>=c[k].length)return;snap();const [item]=c[k].splice(from,1);c[k].splice(to,0,item);render();return}
-  const r=e.target.dataset.rm;if(r){const [k,i]=r.split('.');snap();c[k].splice(+i,1);render()}
+  if(move){const [k,i,delta]=move.split('.'),from=+i,to=from+(+delta);if(to<0||to>=c[k].length)return;snap();const [item]=c[k].splice(from,1);c[k].splice(to,0,item);render();if(libraryEligible)store([c]);return}
+  const r=e.target.dataset.rm;if(r){const [k,i]=r.split('.');snap();c[k].splice(+i,1);render();if(libraryEligible)store([c])}
 });
 let dragged=null;
 const clearDrag=()=> $('sheet').querySelectorAll('.drop-before,.drop-after,.dragging').forEach(el=>el.classList.remove('drop-before','drop-after','dragging'));
@@ -198,7 +198,7 @@ $('sheet').addEventListener('drop',e=>{
   if(!dragged)return;e.preventDefault();e.stopPropagation();const row=e.target.closest('[data-entry-section]');if(!row){dragged=null;clearDrag();return}
   const target=row.dataset.entrySection,index=+row.dataset.entryIndex,r=row.getBoundingClientRect(),after=e.clientY>r.top+r.height/2,source=dragged;dragged=null;clearDrag();
   if(source.section===target&&source.index===index)return;
-  snap();const [item]=c[source.section].splice(source.index,1);let at=index+(after?1:0);if(source.section===target&&source.index<at)at--;c[target].splice(Math.max(0,Math.min(at,c[target].length)),0,item);render();
+  snap();const [item]=c[source.section].splice(source.index,1);let at=index+(after?1:0);if(source.section===target&&source.index<at)at--;c[target].splice(Math.max(0,Math.min(at,c[target].length)),0,item);render();if(libraryEligible)store([c]);
 });
 $('sheet').addEventListener('dragend',()=>{dragged=null;clearDrag()});
 $('undo').onclick=()=>{const h=history.pop();if(!h)return;({c,started,libraryEligible}=h);if(!started)try{localStorage.removeItem(KEY)}catch{}$('undo').disabled=!history.length;render()};
