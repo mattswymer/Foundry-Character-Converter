@@ -574,12 +574,12 @@ export function fromFoundry(a) {
   c.senses=[...['blindsight','darkvision','tremorsense','truesight'].filter(k=>Number(rg[k])).map(k=>`${k} ${rg[k]} ft.`),
     String(sn.special||'').replace(/,?\s*passive Perception \d+/i,''),`passive Perception ${passive}`].filter(Boolean).join(', ');
   const list=(t,f=x=>x)=>[...(t?.value||[]).map(f),t?.custom].filter(Boolean).join(', ');
-  c.vuln=list(tr.dv); c.resist=list(tr.dr); c.immune=list(tr.di); c.cimmune=list(tr.ci); c.languages=list(tr.languages,cap);
+  c.vuln=list(tr.dv); c.resist=list(tr.dr); c.immune=list(tr.di); c.cimmune=list(tr.ci); c.languages=list(tr.languages,v=>LANGUAGE_NAMES[String(v).toLowerCase()]||cap(v));
 
   const own=items.filter(i=>!i.flags?.dnd5e?.cachedFor);
   own.filter(i=>['feat','weapon'].includes(i.type)).forEach(i=>{
     const y=i.system, act=Object.values(y.activities||{})[0]?.activation?.type||y.activation?.type;
-    const sec={action:'actions',bonus:'bonus',reaction:'reactions',legendary:'legendary',lair:'lair',regional:'regional',trait:'traits',feature:'features'}[act]||(i.type==='weapon'?'actions':'traits');
+    const sec=i.flags?.['foundry-character-converter']?.section||({action:'actions',bonus:'bonus',reaction:'reactions',legendary:'legendary',lair:'lair',regional:'regional',trait:'traits',feature:'features'}[act]||(i.type==='weapon'?'actions':'traits'));
     const r=y.uses?.recovery?.[0]; let name=i.name;
     if(r?.period==='recharge') name+=` (Recharge ${r.formula<6?r.formula+'–6':6})`;
     else if(r?.period==='day'&&y.uses.max) name+=` (${y.uses.max}/Day)`;
@@ -601,18 +601,18 @@ export function fromFoundry(a) {
 }
 
 /* ---------- 5eTools JSON ---------- */
-const tags = s => String(s).replace(/\{@h\}/g,'Hit: ').replace(/\{@atkr? ([^}]+)\}/g,(m,t)=>`${t.includes('m')?'Melee':''}${/m.*r/.test(t)?' or ':''}${t.includes('r')?'Ranged':''} ${t.includes('s')?'Spell':'Weapon'} Attack:`)
+const tags = (s,rules='2014') => String(s).replace(/\{@h\}/g,'Hit: ').replace(/\{@actSaveFail\}/g,'Failure:').replace(/\{@actSave\s+([^}|]+)(?:\|[^}]*)?\}/g,(m,a)=>`${cap(ABILITY_NAMES[a.toLowerCase()]||a)} saving throw`).replace(/\{@atkr? ([^}]+)\}/g,(m,t)=>{const mode=t.includes('m')&&/m.*r/.test(t)?'Melee or Ranged':t.includes('m')?'Melee':t.includes('r')?'Ranged':'';return rules==='2024'?`${mode} Attack Roll:`:`${mode} ${t.includes('s')?'Spell':'Weapon'} Attack:`})
   .replace(/\{@hit ([^}|]+)[^}]*\}/g,(m,n)=>sign(+n)).replace(/\{@dc ([^}|]+)[^}]*\}/g,'DC $1').replace(/\{@recharge ?(\d?)\}/g,(m,n)=>`(Recharge ${n?n+'–6':'6'})`)
   .replace(/\{@\w+ ([^}]+)\}/g,(m,b)=>{const p=b.split('|');return p[2]||p[0]});
-const flat = e => typeof e==='string'?tags(e):[e.name&&tags(e.name)+':',e.entry&&flat(e.entry),...(e.entries||e.items||[]).map(flat)].filter(Boolean).join(e.name?' ':'\n');
+const flat = (e,tag=tags) => typeof e==='string'?tag(e):[e.name&&tag(e.name)+':',e.entry&&flat(e.entry,tag),...(e.entries||e.items||[]).map(x=>flat(x,tag))].filter(Boolean).join(e.name?' ':'\n');
 const words = v => (v||[]).map(x=>typeof x==='string'?x:words(x.resist||x.immune||x.vulnerable||x.conditionImmune)+(x.note?' '+x.note:'')).join(', ');
 
 export function from5e(j) {
-  const m=j.monster?.[0]||j, c=blank(), codes={L:'lawful',N:'neutral',C:'chaotic',G:'good',E:'evil',U:'unaligned',A:'any alignment'};
+  const m=j.monster?.[0]||j, rules=/^(XMM|XPHB|XDMG)/i.test(String(m.source||''))||m.edition==='2024'?'2024':'2014', tag=v=>tags(v,rules), c=blank(), codes={L:'lawful',N:'neutral',C:'chaotic',G:'good',E:'evil',U:'unaligned',A:'any alignment'};
   c.name=m.name; c.size=Object.values(SIZES).find(s=>s[0]===[].concat(m.size)[0])||'Medium';
   c.type=typeof m.type==='string'?m.type:m.type?.type+(m.type?.tags?` (${m.type.tags.join(', ')})`:'');
   c.alignment=(m.alignment||[]).map(a=>codes[a]||a.special||'').join(' ')||'unaligned';
-  const ac=[].concat(m.ac||10)[0]; c.ac=ac.ac??ac; c.armor=ac.from?tags(ac.from.join(', ')):'';
+  const ac=[].concat(m.ac||10)[0]; c.ac=ac.ac??ac; c.armor=ac.from?tag(ac.from.join(', ')):'';
   c.hp=m.hp?.average??0; c.hd=m.hp?.formula||m.hp?.special||'';
   c.speed=Object.entries(m.speed||{}).filter(([k])=>k!=='canHover').map(([k,v])=>`${k==='walk'?'':k+' '}${v.number??v} ft.`).join(', ');
   AB.forEach(k=>c.abil[k]=m[k]??10);
@@ -622,12 +622,12 @@ export function from5e(j) {
   c.senses=[...(m.senses||[]),`passive Perception ${m.passive??10+mod(c.abil.wis)}`].join(', ');
   c.languages=(m.languages||[]).join(', '); c.cr=String(m.cr?.cr??m.cr??0);
   [['trait','traits'],['feature','features'],['action','actions'],['bonus','bonus'],['reaction','reactions'],['legendary','legendary'],['lair','lair'],['regional','regional']].forEach(([from,to])=>
-    c[to]=(m[from]||[]).map(e=>({name:tags(e.name||''),text:(e.entries||[]).map(flat).join('\n')})));
+    c[to]=(m[from]||[]).map(e=>({name:tag(e.name||''),text:(e.entries||[]).map(x=>flat(x,tag)).join('\n')})));
   (m.spellcasting||[]).forEach(sc=>{
-    const lines=[...(sc.headerEntries||[]).map(flat)];
-    if(sc.will) lines.push('At will: '+sc.will.map(flat).join(', '));
-    Object.entries(sc.daily||{}).forEach(([k,v])=>lines.push(`${k[0]}/day${k[1]?' each':''}: ${v.map(flat).join(', ')}`));
-    Object.entries(sc.spells||{}).forEach(([l,v])=>lines.push(`${+l?'Level '+l:'Cantrips'}: ${v.spells.map(flat).join(', ')}`));
+    const lines=[...(sc.headerEntries||[]).map(x=>flat(x,tag))];
+    if(sc.will) lines.push('At will: '+sc.will.map(x=>flat(x,tag)).join(', '));
+    Object.entries(sc.daily||{}).forEach(([k,v])=>lines.push(`${k[0]}/day${k[1]?' each':''}: ${v.map(x=>flat(x,tag)).join(', ')}`));
+    Object.entries(sc.spells||{}).forEach(([l,v])=>lines.push(`${+l?'Level '+l:'Cantrips'}: ${v.spells.map(x=>flat(x,tag)).join(', ')}`));
     c[sc.displayAs==='action'?'actions':'traits'].push({name:sc.name,text:lines.join('\n')});
   });
   return c;
@@ -674,8 +674,8 @@ export function fromText(raw) {
   for(const l of lines.slice(last+1)){
     const h=Object.entries(SECTIONS).find(([,t])=>t.toLowerCase()===l.toLowerCase());
     if(h){sec=h[0];cur=null;continue}
-    const m=l.match(/^([A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a))*(?: \([^)]*\))?)\.(?: +(.*))?$/);
-    if(m){cur={name:m[1],text:m[2]||''};c[sec].push(cur)}
+    const m=l.match(/^([A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a|from))*(?: \([^)]*\))?)\.(?: +(.*))?$/);
+    if(m&&!/^Prone$/i.test(m[1])){cur={name:m[1],text:m[2]||''};c[sec].push(cur)}
     else if(cur) cur.text+=(/^(At will|\d\/day|Cantrips|Level \d|\d(st|nd|rd|th) level|- )/i.test(l)?'\n':cur.text?' ':'')+l;
     else {cur={name:'',text:l};c[sec].push(cur)}
   }
@@ -716,11 +716,11 @@ export function toFoundry(c) {
   const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const saves=bonuses(c.saves), sk=bonuses(c.skills), t=v=>({value:[],custom:v});
   const items=Object.keys(SECTIONS).flatMap(k=>c[k].map(e=>{const a=id(), type={actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary'}[k];
-    return {_id:id(),name:e.name||'Feature',type:'feat',img:'icons/svg/item-bag.svg',system:{type:{value:'monster'},description:{value:e.text.split('\n').map(p=>`<p>${esc(p)}</p>`).join('')},activities:type?{[a]:{_id:a,type:'utility',activation:{type,value:1}}}:{}}}}));
+    return {_id:id(),name:e.name||'Feature',type:'feat',img:'icons/svg/item-bag.svg',flags:{'foundry-character-converter':{section:k}},system:{type:{value:'monster'},description:{value:e.text.split('\n').map(p=>`<p>${esc(p)}</p>`).join('')},activities:type?{[a]:{_id:a,type:'utility',activation:{type,value:1}}}:{}}}}));
   return {name:c.name,type:'npc',img:'icons/svg/mystery-man.svg',items,effects:[],system:{
     abilities:Object.fromEntries(AB.map(k=>[k,{value:c.abil[k],proficient:(k in saves)||(FULL[k].toLowerCase() in saves)?1:0}])),
     attributes:{ac:{flat:c.ac,calc:'natural'},hp:{value:c.hp,max:c.hp,formula:c.hd},movement:{...speeds(c.speed),units:'ft'},senses:{special:c.senses}},
     details:{alignment:c.alignment,cr:crNum(c.cr),type:{value:c.type.toLowerCase()},biography:{value:`<p>${esc(c.notes)}</p>`}},
-    skills:Object.fromEntries(Object.entries(SKILLS).filter(([,[n]])=>Object.prototype.hasOwnProperty.call(sk,n.toLowerCase())).map(([k])=>[k,{value:1}])),
+    skills:Object.fromEntries(Object.entries(SKILLS).filter(([,[n]])=>Object.prototype.hasOwnProperty.call(sk,n.toLowerCase())).map(([k,[name,ability]])=>{const target=Number(sk[name.toLowerCase()]),base=mod(c.abil[ability]),prof=pb(c.cr),rank=Math.abs(target-base)>=2*prof?2:1,extra=target-base-prof*rank;return [k,{value:rank,bonuses:{check:extra}}]})),
     traits:{size:Object.keys(SIZES).find(k=>SIZES[k]===c.size),dv:t(c.vuln),dr:t(c.resist),di:t(c.immune),ci:t(c.cimmune),languages:t(c.languages)}}};
 }
