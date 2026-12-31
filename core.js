@@ -180,7 +180,11 @@ const enrichDamage=(cmd,raw,actor,item)=>{
   for(const p of parts){
     let formula=resolveFormula(p.formula,actor,item,activity);if(formula===null)return null;
     if(p.ability&&activity?.damage?.includeBase!==false&&!/@mod|@abilities\.[^.]+\.mod/.test(p.formula))formula=[formula,fmtBonus(abilityMod(actor,attackAbility))].join(" ");
-    formula=formula.replace(/\s+/g," ").replace(/\s*([+-])\s*/g," $1 ").trim();
+    formula=formula.replace(/\s+/g," ").trim()
+      .replace(/\+\s*-\s*(\d+(?:\.\d+)?)/g," - $1")
+      .replace(/-\s*-\s*(\d+(?:\.\d+)?)/g," + $1")
+      .replace(/\s*\+\s*/g," + ").replace(/\s*-\s*/g," - ")
+      .replace(/\s+/g," ").trim();
     const avg=named.average===undefined?rest.includes("average"):!["false","0"].includes(String(named.average).toLowerCase());
     const customAverage=Number(named.average);
     const av=avg?(Number.isFinite(customAverage)&&named.average!==""?customAverage:average(formula)):null;
