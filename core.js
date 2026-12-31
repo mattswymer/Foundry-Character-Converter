@@ -67,6 +67,7 @@ const actorDc=(actor,k)=>{
   return raw!==null&&raw!==undefined&&raw!==""&&Number.isFinite(Number(raw))?Number(raw):8+actorProf(actor)+abilityMod(actor,k);
 };
 const fmtBonus=n=>(Number(n)>=0?"+":"")+Number(n||0);
+const actorRules=(actor,item,named={})=>named.rules||actor?.system?.details?.rules||actor?.flags?.dnd5e?.rules||item?.system?.source?.rules||"2014";
 const itemAbility=(item,activity,actor)=>{
   const explicit=activity?.attack?.ability||activity?.save?.ability?.[0]||activity?.check?.ability;
   if(explicit==="spellcasting")return actor?.system?.attributes?.spellcasting||"int";
@@ -278,7 +279,7 @@ const enrichAttack=(raw,actor,item)=>{
   const target=activity?.target?.affects?.special||((activity?.target?.affects?.count||"1")+" target");
   const fmt=named.format|| (rest.includes("extended")?"extended":"short");
   if(fmt!=="extended")return fmt==="long"?fmtBonus(bonus)+" to hit":fmtBonus(bonus);
-  const rules=named.rules||item?.system?.source?.rules||actor?.system?.details?.rules||"2014";
+  const rules=actorRules(actor,item,named);
   if(rules==="2024"){
     const kind=(ranged?"Ranged":"Melee")+(classification==="spell"?" Spell":"")+" Attack Roll: ";
     let details=fmtBonus(bonus);
@@ -325,7 +326,7 @@ const enrichCheckSave=(cmd,raw,actor,item)=>{
   if(!ability&&skills[0])ability=skillInfo(skills[0])?.[1]||"";
   if(!ability&&tools[0])ability=actor?.system?.tools?.[tools[0]]?.ability||TOOL_ABILITIES[tools[0]]||"";
   if(!ability&&vehicles[0])ability=TOOL_ABILITIES[vehicles[0]]||"";
-  const rules=named.rules||item?.system?.source?.rules||actor?.system?.details?.rules||actor?.flags?.dnd5e?.rules||"2014";
+  const rules=actorRules(actor,item,named);
   const displayedTools=cmd==="tool"||(!labels.length&&toolLabels.length)?toolLabels:[];
   const proficiencies=[...labels,...displayedTools,...vehicleLabels];
   const abLabel=ABILITY_NAMES[ability]||"";
