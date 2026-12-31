@@ -31,3 +31,14 @@ test("pasting outside an editable field no longer imports over the open creature
   assert.ok(html.includes("if(e.target.isContentEditable||e.target.closest('textarea,input,[contenteditable=true]'))return"));
   assert.equal(html.includes("if(t&&load(t))"), false);
 });
+
+test("paste text is available from the toolbar and opens the existing paste dialog", () => {
+  assert.ok(html.includes('<button id="pasteOpen">Paste text</button>'));
+  assert.ok(html.includes("$('pasteOpen').onclick=()=>{$('paste').showModal()"));
+});
+
+test("legendary action intro is editable and receives a standard default", () => {
+  assert.ok(html.includes("E('legendaryIntro',c.legendaryIntro)"));
+  assert.ok(html.includes("can take 3 legendary actions"));
+  assert.ok(html.includes("next.legendary.length&&!has(next.legendaryIntro)"));
+});
