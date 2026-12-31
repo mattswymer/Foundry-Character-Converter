@@ -30,7 +30,23 @@ hr{border:0;height:4px;margin:8px 0;background:var(--red);clip-path:polygon(0 0,
 
 .add{font:12px system-ui;border-style:dashed;background:none;color:var(--red);margin:4px 4px 0 0}.entry{position:relative}
 #sheet.v24{--red:#5b160c;background:#f2ead9;color:#21190f;border:1px solid #b9a98a;border-radius:8px;padding:14px 16px;font-family:Georgia,'Times New Roman',serif;box-shadow:none}.v24 h1{font-variant:small-caps;font-size:24px;letter-spacing:.5px;color:#5b160c;border-bottom:2px solid #5b160c;padding-bottom:5px;margin:0 0 6px}.v24 h2{font-variant:small-caps;font-size:17px;font-weight:400;letter-spacing:.6px;color:#5b160c;border-bottom:1px solid #8d5140;padding:0 0 4px;margin:17px 0 8px}.v24>p{margin:4px 0 12px}.v24 hr{border:0;border-top:1px solid #b9a98a;margin:8px 0}.v24 th{font-size:11px;font-weight:400;color:#665e53}.v24 td{border-bottom:1px solid #b9a98a}.v24 table{border-collapse:collapse;background:#d8d3cc;width:100%;margin:8px 0}.v24 table th,.v24 table td{padding:3px 7px;text-align:center}.v24 table tr:nth-child(odd){background:#d0cbc4}.v24 .red{margin:3px 0}.v24 .entry{display:block;padding:3px 0;gap:0}.v24 .entry-body{font-size:14px;line-height:1.42}.v24 .entry-body [data-p$=name]{font-weight:700;font-style:italic}.v24{column-count:2;column-gap:18px;column-rule:0}.v24>h1,.v24>p,.v24>hr,.v24>.red,.v24>table{column-span:all}.v24 h2,.v24 .entry{break-inside:avoid}.v24 .entry-move{display:none}@media(max-width:620px){.v24{column-count:1}}
-@media print{:root{--bg:#fff}nav,#msg,#paste,.add{display:none!important}main{margin:0;max-width:none;padding:0}#sheet{box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.entry{break-inside:avoid}}
+.statblock-top{break-inside:avoid}.statblock-flow{min-width:0}.challenge-line{display:flex;align-items:baseline;gap:8px}.challenge-line .pb-value{margin-left:auto;white-space:nowrap}
+#sheet.two-columns .statblock-flow{columns:2 300px;column-gap:26px;column-fill:auto}
+#sheet.two-columns .statblock-flow>h2{break-after:avoid}
+#sheet.two-columns .entry{break-inside:avoid}
+#sheet.v24 h1{column-span:all}
+#sheet.v24 .statblock-top{display:contents}
+#sheet.v24 .statblock-flow{column-count:inherit}
+#sheet.v24 .entry{display:flex;align-items:flex-start;position:relative;padding:3px 20px 3px 18px;gap:0}
+#sheet.v24 .entry-body{flex:1;min-width:0}
+#sheet.v24 .drag-handle{position:absolute;left:-2px;top:3px;width:16px;height:20px;opacity:0}
+#sheet.v24 .entry-move{position:absolute;right:-2px;top:2px;display:flex;flex-direction:row;opacity:0}
+#sheet.v24 .remove{position:absolute;right:-2px;top:21px;line-height:1;opacity:0}
+#sheet.v24 .entry:hover .drag-handle,#sheet.v24 .entry:focus-within .drag-handle,#sheet.v24 .entry:hover .entry-move,#sheet.v24 .entry:focus-within .entry-move,#sheet.v24 .entry:hover .remove,#sheet.v24 .remove:focus-visible{opacity:.85}
+@media(hover:none){#sheet.v24 .drag-handle,#sheet.v24 .entry-move,#sheet.v24 .remove{opacity:.8}}
+@media(max-width:620px){#sheet.two-columns .statblock-flow{columns:1}}
+@media print{#sheet.two-columns .statblock-flow{columns:2;column-fill:auto}}
+\n@media print{:root{--bg:#fff}nav,#msg,#paste,.add{display:none!important}main{margin:0;max-width:none;padding:0}#sheet{box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.entry{break-inside:avoid}}
 
 nav{position:sticky;top:0;z-index:2}button:disabled{opacity:.4}
 [popover]{inset:64px 12px auto auto;margin:0;padding:10px;background:var(--ui);color:var(--ink);border:1px solid #8896a0;border-radius:8px;box-shadow:0 8px 30px #0005}
@@ -46,7 +62,7 @@ dialog{width:min(640px,92vw);box-sizing:border-box;background:var(--ui);color:va
 <nav>
 <label class="btn">Import<input class="sr" id="file" type="file" accept=".json,.txt,.md,.pdf"></label>
 <button id="undo" disabled>Undo</button><button id="pasteBtn">Paste text</button>
-<select id="ed" aria-label="Statblock style"><option value="14">2014</option><option value="24">2024</option></select>
+<select id="ed" aria-label="Statblock style"><option value="14">2014</option><option value="24">2024</option></select><select id="cols" aria-label="Statblock columns"><option value="1">1 column</option><option value="2">2 columns</option></select>
 <button popovertarget="lib">Library</button><button popovertarget="add">Add</button><button popovertarget="out">Export</button>
 </nav>
 <div id="out" popover></div><div id="add" popover></div><div id="lib" popover></div>
@@ -64,7 +80,7 @@ dialog{width:min(640px,92vw);box-sizing:border-box;background:var(--ui);color:va
 <script type="module">
 import * as C from './core.js';
 const $=id=>document.getElementById(id), KEY='creature-v1';
-let c=C.blank(), opt={ed:'14',wide:false};
+let c=C.blank(), opt={ed:'14',columns:1};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s){c=s.c;opt=s.opt}}catch{}
 // Add newly supported sections when opening creatures saved by older versions.
 for(const k of Object.keys(C.SECTIONS))c[k]??=[];
@@ -85,7 +101,7 @@ const snap=()=>{history.push({c:structuredClone(c),started});if(history.length>3
 const row=p=>has(c[p])||shown.has(p)?`<div class="red"><b>${FIELDS[p]}</b> ${E(p,c[p])}</div>`:'';
 const extra=p=>has(c[p])||shown.has(p)?` (${E(p,c[p])})`:'';
 const saveOf=k=>c.saves.match(new RegExp('\\b'+k+'[a-z]*\\s*([+-]\\d+)','i'))?.[1]??m(k);
-const xpText=()=>opt.ed==='24'?`XP ${C.xp(c.cr)}; PB +${C.pb(c.cr)}`:`${C.xp(c.cr)} XP; PB +${C.pb(c.cr)}`;
+const xpText=()=>opt.ed==='24'?`XP ${C.xp(c.cr)}; PB +${C.pb(c.cr)}`:`${C.xp(c.cr)} XP`;
 function derived(){
   for(const e of $('sheet').querySelectorAll('[data-m]'))e.textContent=m(e.dataset.m);
   for(const e of $('sheet').querySelectorAll('[data-s]'))e.textContent=saveOf(e.dataset.s);
@@ -94,17 +110,19 @@ function derived(){
 }
 function render(){
   $('start').hidden=started;$('sheet').hidden=!started;
-  $('ed').value=opt.ed;
+  $('ed').value=opt.ed;$('cols').value=String(opt.columns??1);
   $('msg').innerHTML=c.warnings.map(w=>`<li>${esc(w)}</li>`).join('');
   if(!started)return;
   const v24=opt.ed==='24', ab=k=>E('abil.'+k,c.abil[k]);
-  let h=`<h1>${E('name',c.name)}</h1><p><i>${E('size',c.size)} ${E('type',c.type)}, ${E('alignment',c.alignment)}</i></p><hr>
+  let h=`${v24?'':`<div class="statblock-top"><h1>${E('name',c.name)}</h1>`}<p><i>${E('size',c.size)} ${E('type',c.type)}, ${E('alignment',c.alignment)}</i></p><hr>
   <div class="red"><b>${v24?'AC':'Armor Class'}</b> ${E('ac',c.ac)}${extra('armor')}${v24?' &emsp; <b>Initiative</b> <span data-init></span>':''}</div>
   <div class="red"><b>${v24?'HP':'Hit Points'}</b> ${E('hp',c.hp)}${extra('hd')}</div>${row('speed')}<hr>`;
   h+=v24?`<table><tr><th></th><th></th><th>MOD</th><th>SAVE</th><th></th><th></th><th>MOD</th><th>SAVE</th></tr>${[0,1,2].map(i=>{const a=C.AB[i],b=C.AB[i+3];return `<tr><th>${a.toUpperCase()}</th><td>${ab(a)}</td><td data-m="${a}"></td><td data-s="${a}"></td><th>${b.toUpperCase()}</th><td>${ab(b)}</td><td data-m="${b}"></td><td data-s="${b}"></td></tr>`}).join('')}</table>`
     :`<table><tr>${C.AB.map(k=>`<th>${k.toUpperCase()}</th>`).join('')}</tr><tr>${C.AB.map(k=>`<td>${ab(k)} (<span data-m="${k}"></span>)</td>`).join('')}</tr></table><hr>`;
   h+=Object.keys(FIELDS).slice(v24?4:3).map(row).join('');
-  h+=`<div class="red"><b>${v24?'CR':'Challenge'}</b> ${E('cr',c.cr)} (<span data-xp></span>)</div><hr>`;
+  h+=`<div class="red challenge-line"><b>${v24?'CR':'Challenge'}</b> ${E('cr',c.cr)} (<span data-xp></span>)${v24?'':`<span class="pb-value"><b>Proficiency Bonus</b> +${C.pb(c.cr)}</span>`}</div><hr>`;
+  if(!v24)h+='</div>'; else h=`<h1>${E('name',c.name)}</h1><div class="statblock-top">${h}</div>`;
+  h+='<div class="statblock-flow">';
   for(const [k,title] of Object.entries(C.SECTIONS)){
     if(c[k].length&&(v24||k!=='traits'))h+=`<h2>${title}</h2>`;
     h+=c[k].map((e,i)=>`<div class="entry" data-entry-section="${k}" data-entry-index="${i}">
@@ -113,14 +131,15 @@ function render(){
       <div class="entry-move"><button type="button" data-move="${k}.${i}.-1" aria-label="Move up" ${i===0?'disabled':''}>▲</button><button type="button" data-move="${k}.${i}.1" aria-label="Move down" ${i===c[k].length-1?'disabled':''}>▼</button></div>
       <button class="remove" data-rm="${k}.${i}" aria-label="Remove ${esc(e.name)}">×</button></div>`).join('');
   }
-  $('sheet').innerHTML=h;$('sheet').className=(v24?'v24':'')+(opt.wide?' wide':'');
+  h+='</div>';
+  $('sheet').innerHTML=h;$('sheet').className=(v24?'v24':'')+((opt.columns??1)===2?' two-columns':'');
   derived();
   $('add').innerHTML=Object.entries(C.SECTIONS).map(([k,t])=>`<div><button data-add="${k}">${t}</button></div>`).join('')
     +Object.entries(FIELDS).filter(([p])=>!has(c[p])).map(([p,l])=>`<div><button data-field="${p}">${l}</button></div>`).join('');
   save();
 }
 const FMT={foundry:['Foundry JSON','json',()=>JSON.stringify(C.toFoundry(c),null,2)],e5:['5eTools JSON','json',()=>JSON.stringify(C.to5e(c),null,2)],text:['Plain text','txt',()=>C.toText(c)],brew:['Homebrewery','md',()=>C.toBrewery(c)],md:['Markdown','md',()=>C.toMarkdown(c)]};
-$('out').innerHTML='<div><button data-print>Print or save PDF</button><button data-cols>1 or 2 columns</button></div>'+Object.entries(FMT).map(([k,[l]])=>`<div><button data-dl="${k}">Download ${l}</button><button data-copy="${k}">Copy</button></div>`).join('');
+$('out').innerHTML='<div><button data-print>Print or save PDF</button></div>'+Object.entries(FMT).map(([k,[l]])=>`<div><button data-dl="${k}">Download ${l}</button><button data-copy="${k}">Copy</button></div>`).join('');
 $('out').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;const {dl,copy}=b.dataset;
   if(!started){$('msg').innerHTML='<li>Import or start a creature first.</li>';return}
@@ -239,6 +258,7 @@ addEventListener('drop',()=>{depth=0;drag(false)});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key==='z'&&!e.target.isContentEditable&&e.target.tagName!=='TEXTAREA'){e.preventDefault();$('undo').click()}});
 $('blank').onclick=()=>{snap();c=C.blank();started=true;render()};
 $('ed').onchange=e=>{opt.ed=e.target.value;render()};
+$('cols').onchange=e=>{opt.columns=Number(e.target.value)===2?2:1;render()};
 addEventListener('afterprint',()=>{document.title='Creature Converter'});
 render();
 </script></body></html>
