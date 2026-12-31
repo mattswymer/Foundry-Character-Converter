@@ -57,7 +57,11 @@ You can run it using a static web server or host it with a static-site service s
 
 - The converter focuses on NPCs and monsters; player character sheet conversion is outside its scope.
 - Conversion between formats is not guaranteed to preserve every source-specific feature, field, or markup tag.
-- Foundry-specific inline roll and reference tags may be simplified when converted to readable text.
+- Foundry enrichers are resolved into static text using the exported Actor and owning Item data. Supported commands include attack, damage, heal, save, check, skill, tool, concentration, roll, item, lookup, language, references, and spellcasting.
+- Item-linked attack and damage enrichers use the owning weapon or feature's activities, base damage, ability modifiers, proficiency bonus, range, target, and damage types where those values are present in the export.
+- The spellcasting enricher is converted into a static spellcasting block using exported spell Items, spellcasting ability, derived save DC and attack bonus, spell slots, innate-use frequencies, and linked Cast activity uses.
+- Foundry's interactive roll dialogs, tooltips, condition application, item-use actions, and other live behavior cannot be reproduced in a static statblock. They are replaced with readable text.
+- Formulas requiring unavailable data or unsupported roll syntax are left intact and listed in the import warnings so they can be reviewed.
 - PDF import depends on the PDF containing selectable/extractable text and may need manual cleanup.
 - The 2014/2024 selector changes statblock presentation; it does not automatically rewrite a creature's rules or mechanics from one edition to the other.
 
