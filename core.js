@@ -81,6 +81,7 @@ const resolvePath=(path,actor,item,activity)=>{
     if(tail==="dc")return actorDc(actor,ability);
     if(tail==="save")return abilityMod(actor,ability)+Number(actorProf(actor)*Number(actor?.system?.abilities?.[ability]?.proficient||0));
   }
+  if(p.join(".")==="details.type.config.label")return actor?.system?.details?.type?.custom||actor?.system?.details?.type?.value;
   if(p[0]==="type"&&p[1]==="config"&&p[2]==="label")return actor?.system?.details?.type?.custom||actor?.system?.details?.type?.value;
   for(const key of p){
     if(value==null)return undefined;
@@ -118,7 +119,7 @@ const activityDamageParts=(item,activity,actor)=>{
       [b.number!=null&&b.denomination!=null?b.number+"d"+b.denomination:"",b.bonus].filter(Boolean).join(" + ");
     if(formula)parts.unshift({formula,types:b.types||[],ability:item.type==="weapon"});
   }
-  if(!parts.length&&item?.type==="weapon"&&item.system?.damage?.base){
+  if(!parts.length&&(!activity||activity.damage?.includeBase!==false)&&item?.type==="weapon"&&item.system?.damage?.base){
     const b=item.system.damage.base;
     let formula=b.custom?.enabled&&b.custom.formula?b.custom.formula:
       [b.number!=null&&b.denomination!=null?b.number+"d"+b.denomination:"",b.bonus].filter(Boolean).join(" + ");
@@ -144,7 +145,7 @@ const enrichDamage=(cmd,raw,actor,item)=>{
     let formula=resolveFormula(p.formula,actor,item,activity);if(formula===null)return null;
     if(p.ability&&activity?.damage?.includeBase!==false)formula=[formula,fmtBonus(abilityMod(actor,attackAbility))].join(" ");
     formula=formula.replace(/\s+/g," ").replace(/\s*([+-])\s*/g," $1 ").trim();
-    const avg=named.average===undefined?false:!["false","0"].includes(String(named.average).toLowerCase());
+    const avg=named.average===undefined?rest.includes("average"):!["false","0"].includes(String(named.average).toLowerCase());
     const customAverage=Number(named.average);
     const av=avg?(Number.isFinite(customAverage)&&named.average!==""?customAverage:average(formula)):null;
     const types=(p.types||[]).flatMap(t=>String(t).split(/[\/|]/)).filter(Boolean);
@@ -162,13 +163,15 @@ const enrichAttack=(raw,actor,item)=>{
   const {named,rest}=tokenizeOptions(raw),activity=getActivity(item,"attack",named);
   let ability=itemAbility(item,activity,actor),bonus;
   if(named.formula!==undefined)bonus=Number(resolveFormula(named.formula,actor,item,activity));
+  else if(rest.some(x=>/^[+-]?\d+$/.test(x))&&!activity)bonus=Number(rest.find(x=>/^[+-]?\d+$/.test(x)));
   else if(activity){
     const flat=activity.attack?.flat,explicit=activity.attack?.bonus;
     bonus=flat?Number(explicit||0):abilityMod(actor,ability)+actorProf(actor)+Number(resolveFormula(explicit||"0",actor,item,activity)||0);
   } else if(item?.type==="weapon")bonus=abilityMod(actor,ability)+actorProf(actor);
   else return null;
   if(!Number.isFinite(bonus))return null;
-  const ranged=activity?.attack?.type?.value==="ranged"||["simpleR","martialR","naturalR","firearm"].includes(item?.system?.type?.value);
+  const modeHint=named.attackMode||rest.find(x=>["melee","ranged","thrown"].includes(x.toLowerCase()));
+  const ranged=modeHint==="ranged"||modeHint==="thrown"||activity?.attack?.type?.value==="ranged"||["simpleR","martialR","naturalR","firearm"].includes(item?.system?.type?.value);
   const classification=activity?.attack?.type?.classification|| (item?.type==="weapon"?"weapon":"spell");
   const mode=named.attackMode||rest.find(x=>["melee","ranged","thrown"].includes(x.toLowerCase()))||(ranged?"ranged":"melee");
   const reach=activity?.range?.value??item?.system?.range?.reach??(ranged?null:5);
@@ -213,7 +216,7 @@ const enrichCheckSave=(cmd,raw,actor,item)=>{
   return (dc?"DC "+dc+" ":"")+name+(fmt==="long"?" check":"");
 };
 const spellcastingText=actor=>{
-  const spells=(actor?.items||[]).filter(i=>i.type==="spell"&&!i.flags?.dnd5e?.cachedFor).sort((a,b)=>(a.system?.level||0)-(b.system?.level||0)||a.name.localeCompare(b.name));
+  const spells=(actor?.items||[]).filter(i=>i.type==="spell").sort((a,b)=>(a.system?.level||0)-(b.system?.level||0)||a.name.localeCompare(b.name));
   if(!spells.length)return "";
   const profiles=new Map();
   for(const spell of spells){
@@ -222,32 +225,54 @@ const spellcastingText=actor=>{
     if(!profiles.has(key))profiles.set(key,{ability,spells:[]});
     profiles.get(key).spells.push(spell);
   }
+  const linkedFrequency=spell=>{
+    const cachedFor=spell.flags?.dnd5e?.cachedFor||"";
+    const match=cachedFor.match(/\.Item\.([^.]+)\.Activity\.([^.]+)$/);
+    if(!match)return null;
+    const owner=(actor.items||[]).find(i=>getItemId(i)===match[1]);
+    const activity=owner&&getActivities(owner).find(a=>(a._id||a.id)===match[2]);
+    if(!activity||activity.type!=="cast")return null;
+    const uses=activity.uses||{},max=Number(uses.max||0);
+    let frequency=uses.label||"";
+    if(!frequency&&max>0){
+      const period=uses.recovery?.[0]?.period;
+      frequency=period==="recharge"?max+"/Recharge "+(uses.recovery?.[0]?.formula||"6"):max+"/"+({sr:"Short Rest",lr:"Long Rest",day:"Day",dawn:"Dawn",dusk:"Dusk",initiative:"Initiative"}[period]||"Day");
+    }
+    if(!frequency&&!activity.spell?.level)frequency="At Will";
+    return {frequency,max,spent:Number(uses.spent||0)};
+  };
+  const frequencyLabel=spell=>{
+    const linked=linkedFrequency(spell);
+    if(linked?.frequency)return linked.frequency;
+    const uses=spell.system?.uses||{};
+    if(uses.label)return uses.label;
+    const max=Number(uses.max||0),period=uses.recovery?.[0]?.period;
+    if(max>0)return max+"/"+({sr:"Short Rest",lr:"Long Rest",day:"Day",dawn:"Dawn",dusk:"Dusk",recharge:"Recharge "+(uses.recovery?.[0]?.formula||"6")}[period]||"Day");
+    return "At Will";
+  };
   const blocks=[];
   for(const profile of profiles.values()){
-    const a=profile.ability, label=ABILITY_NAMES[a]||"Intelligence", dc=actorDc(actor,a), hit=actorProf(actor)+abilityMod(actor,a);
-    const groups=new Map(), limited=new Map();
-    for(const spell of profile.spells){
-      const level=Number(spell.system?.level||0), method=spell.system?.method||"spell", uses=spell.system?.uses||{};
-      const recovery=uses.recovery?.[0]?.period, max=Number(uses.max||0);
-      let freq=uses.label||"";
-      if(!freq&&max>0)freq=max+"/"+({day:"Day",dawn:"Dawn",dusk:"Dusk",sr:"Short Rest",lr:"Long Rest",recharge:"Recharge "+(recovery?.formula||6)}[recovery]||"Day");
-      if(method==="innate"||method==="atwill"||freq){
-        if(!freq)freq=method==="atwill"?"At Will":"At Will";
-        if(!limited.has(freq))limited.set(freq,[]);
-        limited.get(freq).push(spell.name);
-      } else {
-        if(!groups.has(level))groups.set(level,[]);
-        groups.get(level).push(spell.name);
-      }
-    }
+    const a=profile.ability,label=ABILITY_NAMES[a]||"Intelligence",dc=actorDc(actor,a),hit=actorProf(actor)+abilityMod(actor,a);
+    const linkedSpells=profile.spells.filter(s=>linkedFrequency(s)),linkedSet=new Set(linkedSpells);
+    const slotSpells=profile.spells.filter(s=>["spell","pact",undefined,""].includes(s.system?.method||"spell")&&!linkedSet.has(s));
+    const innateSpells=profile.spells.filter(s=>["innate","atwill"].includes(s.system?.method)&&!linkedSet.has(s));
+    const hasSlots=slotSpells.some(s=>Number(s.system?.level||0)>0);
+    const atWill=innateSpells.filter(s=>frequencyLabel(s)==="At Will");
+    const limited=innateSpells.filter(s=>frequencyLabel(s)!=="At Will");
+    const frequencySpells=hasSlots?[...linkedSpells,...limited]:[...linkedSpells,...innateSpells];
+    const groups=new Map();
+    for(const spell of slotSpells){const level=Number(spell.system?.level||0);if(!groups.has(level))groups.set(level,[]);groups.get(level).push(spell.name);}
+    if(hasSlots&&atWill.length){if(!groups.has(0))groups.set(0,[]);groups.get(0).push(...atWill.map(s=>s.name));}
     const lines=["The "+(actor.name||"creature")+" casts one of the following spells, using "+label+" as the spellcasting ability (spell save DC "+dc+", "+fmtBonus(hit)+" to hit):"];
     for(const [level,names] of [...groups].sort((x,y)=>x[0]-y[0])){
       let slot="";
-      if(level>0){const slots=actor.system?.spells?.["spell"+level];if(slots?.max)slot=" ("+(slots.value??slots.max)+"/"+slots.max+" slots)";}
+      if(level>0){const data=actor.system?.spells?.["spell"+level];if(data?.max)slot=" ("+(data.value??data.max)+"/"+data.max+" slots)";}
       const ordinal=level===1?"1st":level===2?"2nd":level===3?"3rd":level+"th";
       lines.push((level===0?"Cantrips (at will)":ordinal+" level"+slot)+": "+names.join(", "));
     }
-    for(const [freq,names] of limited)lines.push(freq+": "+names.join(", "));
+    const freqGroups=new Map();
+    for(const spell of frequencySpells){const freq=frequencyLabel(spell);if(!freqGroups.has(freq))freqGroups.set(freq,[]);freqGroups.get(freq).push(spell.name);}
+    for(const [freq,names] of freqGroups)lines.push(freq+": "+names.join(", "));
     blocks.push(lines.join("\n"));
   }
   return blocks.join("\n\n");
@@ -287,8 +312,10 @@ export function resolveEnrichers(html, actor, ownerItem) {
   out=out.replace(/\[\[language\s+([^\]]+)\]\](?:\{([^}]*)\})?/gi,(m,id,label)=>label||LANGUAGE_NAMES[id.trim().toLowerCase()]||cap(id.trim()));
   out=out.replace(/&(?:amp;)?Reference\[([^\]]+)\](?:\{([^}]*)\})?/gi,(m,body,label)=>{
     if(label)return label;
-    const bits=body.trim().split(/\s+/),key=bits.find(x=>x.includes("="))?.split("=").pop()||bits[0],normalized=key.toLowerCase().replace(/[^a-z]/g,"");
-    return REF_NAMES[normalized]||bits.map(x=>x.replace(/^\w/,c=>c.toUpperCase())).filter(x=>x!=="apply=false").join(" ");
+    const explicit=body.match(/(?:condition|rule|ability|skill|damage|type|area|creatureType)=("([^"]+)"|'([^']+)'|([^\s]+))/i);
+    const key=explicit?(explicit[2]||explicit[3]||explicit[4]):body.replace(/\s+apply=false/i,"").trim();
+    const normalized=key.toLowerCase().replace(/[^a-z]/g,"");
+    return REF_NAMES[normalized]||key.replace(/^\w/,x=>x.toUpperCase());
   });
   out=out.replace(/@UUID\[([^\]]+)\](?:\{([^}]*)\})?/gi,(m,uuid,label)=>{
     if(label)return label;
