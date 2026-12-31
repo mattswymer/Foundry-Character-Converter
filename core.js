@@ -84,6 +84,17 @@ const resolvePath=(path,actor,item,activity)=>{
     if(tail==="save")return abilityMod(actor,ability)+Number(actorProf(actor)*Number(actor?.system?.abilities?.[ability]?.proficient||0));
   }
   if(p.join(".")==="details.type.config.label")return actor?.system?.details?.type?.custom||actor?.system?.details?.type?.value;
+  if(activity&&p.join(".")==="save.dc.value"){
+    const dc=activity.save?.dc||{};
+    return dc.formula|| (dc.calculation==="spellcasting"?actorDc(actor,actor?.system?.attributes?.spellcasting||"int"):dc.calculation&&ABILITY_NAMES[dc.calculation]?actorDc(actor,dc.calculation):undefined);
+  }
+  if(activity&&p.join(".")==="labels.description.range"){
+    const r=activity.range||{};return r.value?(r.value+" "+(r.units||"ft")):r.special||undefined;
+  }
+  if(activity&&p.join(".")==="labels.description.affects"){
+    const a=activity.target?.affects||{};return a.special||([a.count,a.type].filter(Boolean).join(" ")||undefined);
+  }
+  if(activity&&p.join(".")==="labels.toHit")return fmtBonus(actorProf(actor)+abilityMod(actor,itemAbility(item,activity,actor)));
   if(p.join(".")==="attributes.prof")return actorProf(actor);
   if(p[0]==="type"&&p[1]==="config"&&p[2]==="label")return actor?.system?.details?.type?.custom||actor?.system?.details?.type?.value;
   for(const key of p){
@@ -194,8 +205,8 @@ const enrichAttack=(raw,actor,item)=>{
 const enrichCheckSave=(cmd,raw,actor,item)=>{
   const {named,rest}=tokenizeOptions(raw),activity=getActivity(item,cmd,named);
   let ability=named.ability||activity?.save?.ability?.[0]||activity?.check?.ability;
-  if(!ability)ability=rest.map(x=>x.toLowerCase()).find(x=>ABILITY_NAMES[x]||ABILITY_NAMES[x.slice(0,3)]);
-  if(ability)ability=ability.toLowerCase().slice(0,3);
+  if(!ability)ability=rest.map(x=>x.toLowerCase()).find(x=>ABILITY_NAMES[x]||ABILITY_NAMES[x.slice(0,3)]||x.includes("/")&&x.split("/").every(y=>ABILITY_NAMES[y]));
+  if(ability)ability=ability.toLowerCase().split("/").map(x=>x.slice(0,3)).join(" or ");
   let skills=String(named.skill||"").split("/").filter(Boolean);
   if(!skills.length)skills=rest.map(x=>x.toLowerCase()).filter(x=>SKILL_NAMES[x]||Object.values(SKILL_NAMES).some(v=>v[0].toLowerCase()===x));
   const dcRaw=named.dc||rest.find(x=>/^\d+$/.test(x));
@@ -206,12 +217,13 @@ const enrichCheckSave=(cmd,raw,actor,item)=>{
   if(cmd==="save"||cmd==="concentration"){
     if(!ability&&cmd==="concentration")ability=actor?.system?.attributes?.concentration?.ability||"con";
     if(!ability)return null;
-    const label=ABILITY_NAMES[ability]||ABILITY_NAMES[ability.slice(0,3)];if(!label)return null;
+    const label=ability.split(" or ").map(x=>ABILITY_NAMES[x]||ABILITY_NAMES[x.slice(0,3)]).filter(Boolean).join(" or ");if(!label)return null;
     const fmt=named.format|| (rest.includes("long")?"long":"short");
     const full=cmd==="concentration"?"Concentration":label;
-    return (dc!==null&&dc!==undefined?"DC "+dc+" ":"")+full+(fmt==="long"?(cmd==="concentration"?" saving throw":" saving throw"):"");
+    return (dc!==null&&dc!==undefined&&dc!==""?"DC "+dc+" ":"")+full+(fmt==="long"?" saving throw":"");
   }
-  const labels=skills.map(s=>SKILL_NAMES[s]?.[0]||Object.values(SKILL_NAMES).find(v=>v[0].toLowerCase()===s)?.[0]||s);
+  const TOOL_NAMES={alchemist:"Alchemist's Supplies",bagpipes:"Bagpipes",brewer:"Brewer's Supplies",calligrapher:"Calligrapher's Supplies",card:"Playing Card Set",carpenter:"Carpenter's Tools",cartographer:"Cartographer's Tools",chess:"Chess Set",cobbler:"Cobbler's Tools",cook:"Cook's Utensils",dice:"Dice Set",disg:"Disguise Kit",drum:"Drum",dulcimer:"Dulcimer",forg:"Forgery Kit",glassblower:"Glassblower's Tools",herb:"Herbalism Kit",horn:"Horn",jeweler:"Jeweler's Tools",leatherworker:"Leatherworker's Tools",mason:"Mason's Tools",navg:"Navigator's Tools",painter:"Painter's Supplies",panflute:"Pan Flute",pois:"Poisoner's Kit",potter:"Potter's Tools",shawm:"Shawm",smith:"Smith's Tools",thief:"Thieves' Tools",tinker:"Tinker's Tools",weaver:"Weaver's Tools",woodcarver:"Woodcarver's Tools"};
+  const labels=skills.map(s=>SKILL_NAMES[s]?.[0]||TOOL_NAMES[s]||Object.values(SKILL_NAMES).find(v=>v[0].toLowerCase()===s)?.[0]||s);
   if(!ability&&skills[0])ability=SKILL_NAMES[skills[0]]?.[1]||"";
   const abLabel=ABILITY_NAMES[ability]||"";
   if(!abLabel&&!labels.length)return null;
