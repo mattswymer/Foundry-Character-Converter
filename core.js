@@ -181,7 +181,9 @@ const activityDamageParts=(item,activity,actor,attackMode)=>{
       p.formula||[p.number!=null&&p.denomination!=null?p.number+"d"+p.denomination:"",p.bonus].filter(Boolean).join(" + ");
     if(formula)parts.push({formula,types:p.types||[],ability:false});
   }
-  const selectedBase=attackMode==="twoHanded"&&item?.system?.damage?.versatile?.denomination?item.system.damage.versatile:item?.system?.damage?.base;
+  const versatile=item?.system?.damage?.versatile;
+  const hasVersatile=versatile&&(versatile.denomination||(versatile.custom?.enabled&&versatile.custom.formula));
+  const selectedBase=attackMode==="twoHanded"&&hasVersatile?versatile:item?.system?.damage?.base;
   if(activity?.damage?.includeBase&&selectedBase){
     const b=selectedBase;
     let formula=b.custom?.enabled&&b.custom.formula?b.custom.formula:
