@@ -63,8 +63,8 @@ export function fromFoundry(a) {
     const y=i.system, act=Object.values(y.activities||{})[0]?.activation?.type||y.activation?.type;
     const sec=i.flags?.['foundry-character-converter']?.section||({action:'actions',bonus:'bonus',reaction:'reactions',legendary:'legendary',lair:'lair',regional:'regional',trait:'traits',feature:'features'}[act]||(i.type==='weapon'?'actions':'traits'));
     const r=y.uses?.recovery?.[0]; let name=i.name;
-    if(r?.period==='recharge'&&!/\\(Recharge\\s+\\d+(?:–\\d+)?\\)$/i.test(name)) name+=` (Recharge ${r.formula<6?r.formula+'–6':6})`;
-    else if(r?.period==='day'&&y.uses.max&&!/\\(\\s*\\d+\\s*\\/\\s*Day\\)$/i.test(name)) name+=` (${y.uses.max}/Day)`;
+    if(r?.period==='recharge'&&!name.toLowerCase().includes('(recharge ')) name+=` (Recharge ${r.formula<6?r.formula+'–6':6})`;
+    else if(r?.period==='day'&&y.uses.max&&!name.toLowerCase().endsWith('/day)')) name+=` (${y.uses.max}/Day)`;
     const text=htmlText(y.description?.value,a,i).replace(new RegExp(`^${i.name.replace(/\W/g,'\\$&')}\\.\\s*`),'');
     c[sec][/^multiattack/i.test(name)?'unshift':'push']({name,text});
   });
