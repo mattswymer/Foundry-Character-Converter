@@ -42,6 +42,7 @@ const ABILITY_NAMES={str:"Strength",strength:"Strength",dex:"Dexterity",dexterit
 const SKILL_NAMES={acr:["Acrobatics","dex"],ani:["Animal Handling","wis"],arc:["Arcana","int"],ath:["Athletics","str"],dec:["Deception","cha"],his:["History","int"],ins:["Insight","wis"],itm:["Intimidation","cha"],inv:["Investigation","int"],med:["Medicine","wis"],nat:["Nature","int"],prc:["Perception","wis"],prf:["Performance","cha"],per:["Persuasion","cha"],rel:["Religion","int"],slt:["Sleight of Hand","dex"],ste:["Stealth","dex"],sur:["Survival","wis"]};
 const TOOL_NAMES={alchemist:"Alchemist's Supplies",bagpipes:"Bagpipes",brewer:"Brewer's Supplies",calligrapher:"Calligrapher's Supplies",card:"Playing Card Set",carpenter:"Carpenter's Tools",cartographer:"Cartographer's Tools",chess:"Chess Set",cobbler:"Cobbler's Tools",cook:"Cook's Utensils",dice:"Dice Set",disg:"Disguise Kit",drum:"Drum",dulcimer:"Dulcimer",flute:"Flute",forg:"Forgery Kit",glassblower:"Glassblower's Tools",herb:"Herbalism Kit",horn:"Horn",jeweler:"Jeweler's Tools",leatherworker:"Leatherworker's Tools",lute:"Lute",lyre:"Lyre",mason:"Mason's Tools",navg:"Navigator's Tools",painter:"Painter's Supplies",panflute:"Pan Flute",pois:"Poisoner's Kit",potter:"Potter's Tools",shawm:"Shawm",smith:"Smith's Tools",thief:"Thieves' Tools",tinker:"Tinker's Tools",viol:"Viol",weaver:"Weaver's Tools",woodcarver:"Woodcarver's Tools"};
 const VEHICLE_NAMES={water:"Water Vehicles",land:"Land Vehicles",air:"Air Vehicles"};
+const TOOL_ABILITIES={alchemist:"int",bagpipes:"cha",brewer:"int",calligrapher:"dex",card:"wis",carpenter:"str",cartographer:"wis",chess:"int",cobbler:"dex",cook:"wis",dice:"wis",disg:"cha",drum:"cha",dulcimer:"cha",flute:"cha",forg:"dex",glassblower:"int",herb:"wis",horn:"cha",jeweler:"int",leatherworker:"dex",lute:"cha",lyre:"cha",mason:"str",navg:"wis",painter:"wis",panflute:"cha",pois:"int",potter:"int",shawm:"cha",smith:"str",thief:"dex",tinker:"int",viol:"cha",weaver:"dex",woodcarver:"dex",water:"wis",land:"dex",air:"dex"};
 const LANGUAGE_NAMES={common:"Common",sign:"Common Sign Language",draconic:"Draconic",dwarvish:"Dwarvish",elvish:"Elvish",giant:"Giant",gnomish:"Gnomish",goblin:"Goblin",halfling:"Halfling",orc:"Orc",aarakocra:"Aarakocra",abyssal:"Abyssal",celestial:"Celestial",deep:"Deep Speech",druidic:"Druidic",gith:"Gith",gnoll:"Gnoll",infernal:"Infernal",primordial:"Primordial",aquan:"Aquan",auran:"Auran",ignan:"Ignan",terran:"Terran",sylvan:"Sylvan",cant:"Thieves' Cant",undercommon:"Undercommon"};
 const getActivities=item=>Object.values(item?.system?.activities||{});
 const getItemId=item=>item?._id||item?.id;
@@ -322,16 +323,20 @@ const enrichCheckSave=(cmd,raw,actor,item)=>{
   const labels=skills.map(s=>skillInfo(s)?.[0]||TOOL_NAMES[s]||s);
   const toolLabels=tools.map(t=>TOOL_NAMES[t]||t),vehicleLabels=vehicles.map(v=>VEHICLE_NAMES[v]||v);
   if(!ability&&skills[0])ability=skillInfo(skills[0])?.[1]||"";
+  if(!ability&&tools[0])ability=actor?.system?.tools?.[tools[0]]?.ability||TOOL_ABILITIES[tools[0]]||"";
+  if(!ability&&vehicles[0])ability=TOOL_ABILITIES[vehicles[0]]||"";
+  const rules=named.rules||item?.system?.source?.rules||actor?.system?.details?.rules||actor?.flags?.dnd5e?.rules||"2014";
+  const displayedTools=cmd==="tool"||(!labels.length&&toolLabels.length)?toolLabels:[];
+  const proficiencies=[...labels,...displayedTools,...vehicleLabels];
   const abLabel=ABILITY_NAMES[ability]||"";
-  if(!abLabel&&!labels.length)return null;
-  const proficiencies=[...labels,...(cmd==="tool"?toolLabels:[]),...vehicleLabels];
+  if(!abLabel&&!proficiencies.length)return null;
   const name=abLabel+(proficiencies.length?" ("+proficiencies.join(", ")+")":"");
   const fmt=named.format|| (rest.includes("long")?"long":"short");
   if(named.passive==="true"||rest.includes("passive")){
     if(fmt==="long"&&dc)return "passive "+name+" score of "+dc+" or higher";
     return (dc?"DC "+dc+" ":"")+"passive "+name;
   }
-  const using=cmd!=="tool"&&toolLabels.length?" using "+toolLabels.join(", "):"";
+  const using=cmd!=="tool"&&rules==="2024"&&labels.length&&toolLabels.length?" using "+toolLabels.join(", "):"";
   return (dc?"DC "+dc+" ":"")+name+(fmt==="long"?" check":"")+using;
 };
 const spellcastingText=actor=>{
@@ -457,7 +462,7 @@ export function resolveEnrichers(html, actor, ownerItem) {
     if(style==="lowercase")value=value.toLowerCase();else if(style==="uppercase")value=value.toUpperCase();else if(style==="capitalize")value=value.charAt(0).toUpperCase()+value.slice(1);
     return value;
   });
-  out=out.replace(/\[\[\/(attack|damage|heal|save|check|skill|tool|concentration|r|roll|item|award)\b([^\]]*)\]\](?:\{([^}]*)\})?/gi,(m,cmd,args,label)=>{
+  out=out.replace(/\[\[\/(attack|damage|heal|save|check|skill|tool|concentration|r|roll|item)\b([^\]]*)\]\](?:\{([^}]*)\})?/gi,(m,cmd,args,label)=>{
     if(label)return label;
     const lower=cmd.toLowerCase();
     if(lower==="attack")return enrichAttack(args,actor,ownerItem)||m;
@@ -474,7 +479,6 @@ export function resolveEnrichers(html, actor, ownerItem) {
       const linked=items.flatMap(owner=>getActivities(owner).map(a=>({owner,a}))).find(x=>x.a.spell?.uuid===ref||x.a.spell?.uuid?.endsWith("."+id));
       return found?.name||linked?.a?.name||label||m;
     }
-    if(lower==="award")return args.replace(/^\s*/,"").replace(/\s+/g," ");
     return m;
   });
   out=out.replace(/\[\[language\s+([^\]]+)\]\](?:\{([^}]*)\})?/gi,(m,id,label)=>label||LANGUAGE_NAMES[id.trim().toLowerCase()]||cap(id.trim()));
