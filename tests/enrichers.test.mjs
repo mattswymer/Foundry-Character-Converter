@@ -172,6 +172,18 @@ test("save and activity lookup enrichers use exported actor data", () => {
     resolveEnrichers("[[lookup @labels.description.range activity=save]]", actor, taunt),
     "30 ft"
   );
+  assert.equal(
+    resolveEnrichers("[[/save cha dc=\\"8 + @prof\\" format=long]]", actor, taunt),
+    "DC 12 Charisma saving throw"
+  );
+  assert.equal(
+    resolveEnrichers("[[/tool ability=dex tool=thief format=long]]", actor, taunt),
+    "Dexterity (Thieves' Tools) check"
+  );
+  assert.equal(
+    resolveEnrichers("[[/check skill=acr tool=thief dc=15 format=long]]", actor, taunt),
+    "DC 15 Dexterity (Acrobatics) check using Thieves' Tools"
+  );
 });
 
 test("item, reference, language, and roll enrichers become readable text", () => {
@@ -181,6 +193,7 @@ test("item, reference, language, and roll enrichers become readable text", () =>
     "Charmed, Difficult Terrain, Deep Speech"
   );
   assert.equal(resolveEnrichers("[[/attack +5]]", actor, null), "+5");
+  assert.equal(resolveEnrichers("[[/attack formula=\\"@prof + 1\\"]] ", actor, null), "+5");
 });
 
 test("spellcasting enricher groups slot, innate, and linked activity spells", () => {
