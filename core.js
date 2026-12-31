@@ -63,74 +63,8 @@ export function fromFoundry(a) {
     const y=i.system, act=Object.values(y.activities||{})[0]?.activation?.type||y.activation?.type;
     const sec=i.flags?.['foundry-character-converter']?.section||({action:'actions',bonus:'bonus',reaction:'reactions',legendary:'legendary',lair:'lair',regional:'regional',trait:'traits',feature:'features'}[act]||(i.type==='weapon'?'actions':'traits'));
     const r=y.uses?.recovery?.[0]; let name=i.name;
-    if(r?.period==='recharge'&&!/\(Recharge\s+\d+(?:–\d+)?\)$/i.test(name)) name+=` (Recharge ${r.formula<6?r.formula+'–6':6})`;
-    else if(r?.period==='day'&&y.uses.max&&!new RegExp(`\\(${String(y.uses.max).replace(/[.*+?^${}()|[\\]\\]/g,'\\\\if(r?.period==='recharge') name+=` (Recharge ${r.formula<6?r.formula+'–6':6})`;
-    else if(r?.period==='day'&&y.uses.max) name+=` (${y.uses.max}/Day)`;')}\\s*\\/\\s*Day\\)import { resolveEnrichers, spellcastingText, LANGUAGE_NAMES, ABILITY_NAMES } from './enrichers.js';
-export { resolveEnrichers };
-
-export const AB = ['str','dex','con','int','wis','cha'];
-const FULL = {str:'Strength',dex:'Dexterity',con:'Constitution',int:'Intelligence',wis:'Wisdom',cha:'Charisma'};
-export const SECTIONS = {traits:'Traits',features:'Features',actions:'Actions',bonus:'Bonus Actions',reactions:'Reactions',legendary:'Legendary Actions',lair:'Lair Actions',regional:'Regional Effects'};
-const SIZES = {tiny:'Tiny',sm:'Small',med:'Medium',lg:'Large',huge:'Huge',grg:'Gargantuan'};
-const SKILLS = Object.fromEntries('acr:Acrobatics:dex,ani:Animal Handling:wis,arc:Arcana:int,ath:Athletics:str,dec:Deception:cha,his:History:int,ins:Insight:wis,itm:Intimidation:cha,inv:Investigation:int,med:Medicine:wis,nat:Nature:int,prc:Perception:wis,prf:Performance:cha,per:Persuasion:cha,rel:Religion:int,slt:Sleight of Hand:dex,ste:Stealth:dex,sur:Survival:wis'.split(',').map(s=>{const [k,n,a]=s.split(':');return [k,[n,a]]}));
-const XP = [200,450,700,1100,1800,2300,2900,3900,5000,5900,7200,8400,10000,11500,13000,15000,18000,20000,22000,25000,33000,41000,50000,62000,75000,90000,105000,120000,135000,155000];
-
-export const mod = n => Math.floor((n-10)/2);
-export const sign = n => (n>=0?'+':'')+n;
-export const crNum = cr => { const [a,b] = String(cr).split('/'); return b ? a/b : Number(a)||0; };
-export const pb = cr => Math.max(2, 2+Math.floor((crNum(cr)-1)/4));
-export const xp = cr => { const n=crNum(cr); return (n>=1 ? XP[n-1]??0 : {0:10,0.125:25,0.25:50,0.5:100}[n]??0).toLocaleString('en-US'); };
-export const cap = s => String(s||'').replace(/^\w/,c=>c.toUpperCase());
-
-export const blank = () => ({name:'New Creature',size:'Medium',type:'humanoid',alignment:'unaligned',ac:10,armor:'',hp:4,hd:'1d8',speed:'30 ft.',
-  abil:Object.fromEntries(AB.map(k=>[k,10])),saves:'',skills:'',vuln:'',resist:'',immune:'',cimmune:'',senses:'passive Perception 10',languages:'',cr:'0',
-  traits:[],features:[],actions:[],bonus:[],reactions:[],legendary:[],lair:[],regional:[],notes:'',warnings:[]});
-
-/* ---------- Foundry enrichers ---------- */
-function htmlText(html, actor, ownerItem) {
-  const doc=new DOMParser().parseFromString(resolveEnrichers(html,actor,ownerItem),"text/html");
-  doc.querySelectorAll(".ve-rd__h,section.secret").forEach(e=>e.remove());
-  doc.querySelectorAll("br,p,li,div,tr,h1,h2,h3,h4").forEach(e=>e.append("\n"));
-  return doc.body.textContent.replace(/[ \t\u00a0]+/g," ").replace(/ ?\n ?/g,"\n").replace(/\n{2,}/g,"\n").trim();
-}
-
-export function fromFoundry(a) {
-  const s=a.system, c=blank(), items=a.items||[], at=s.attributes||{}, tr=s.traits||{}, det=s.details||{};
-  c.name=a.name; c.cr=String(det.cr??0); if(c.cr==='0.125')c.cr='1/8'; if(c.cr==='0.25')c.cr='1/4'; if(c.cr==='0.5')c.cr='1/2';
-  const P=pb(c.cr);
-  AB.forEach(k=>c.abil[k]=s.abilities?.[k]?.value??10);
-  c.size=SIZES[tr.size]||'Medium';
-  c.type=(det.type?.value||det.type?.custom||'creature')+(det.type?.subtype?` (${det.type.subtype})`:'');
-  c.alignment=(det.alignment||'unaligned').toLowerCase();
-  c.saves=AB.filter(k=>s.abilities?.[k]?.proficient).map(k=>`${cap(k)} ${sign(mod(c.abil[k])+Math.floor(P*s.abilities[k].proficient))}`).join(', ');
-  const bonus=(k)=>{const v=s.skills?.[k]||{};return mod(c.abil[v.ability||SKILLS[k][1]])+Math.floor(P*(v.value||0))+Number(v.bonuses?.check||0)};
-  c.skills=Object.keys(SKILLS).filter(k=>s.skills?.[k]?.value).map(k=>`${SKILLS[k][0]} ${sign(bonus(k))}`).join(', ');
-
-  const worn=items.filter(i=>i.type==='equipment'&&i.system.equipped&&['light','medium','heavy','shield','natural'].includes(i.system.type?.value));
-  const body=worn.find(i=>i.system.type.value!=='shield'), shield=worn.find(i=>i.system.type.value==='shield');
-  const dex=mod(c.abil.dex), ar=body?.system.armor;
-  let ac=10+dex;
-  if(ar) ac=ar.value+(body.system.type.value==='heavy'?0:body.system.type.value==='medium'?Math.min(dex,2):dex);
-  if(shield) ac+=shield.system.armor?.value??2;
-  c.ac=at.ac?.override||at.ac?.flat||ac;
-  c.armor=worn.map(i=>i.name.toLowerCase()).join(', ');
-  c.hp=at.hp?.max??at.hp?.value??0; c.hd=at.hp?.formula||'';
-
-  const mv=at.movement||{}, sp=mv.speeds||mv;
-  c.speed=[`${Number(sp.walk)||0} ft.`,...['burrow','climb','fly','swim'].filter(k=>Number(sp[k])).map(k=>`${k} ${sp[k]} ft.`)].join(', ')+(mv.hover?' (hover)':'');
-  const sn=at.senses||tr.senses||{}, rg=sn.ranges||sn;
-  const passive=10+bonus('prc')+(Number(s.skills?.prc?.bonuses?.passive)||0);
-  c.senses=[...['blindsight','darkvision','tremorsense','truesight'].filter(k=>Number(rg[k])).map(k=>`${k} ${rg[k]} ft.`),
-    String(sn.special||'').replace(/,?\s*passive Perception \d+/i,''),`passive Perception ${passive}`].filter(Boolean).join(', ');
-  const list=(t,f=x=>x)=>{const values=Array.isArray(t?.value)?t.value:typeof t?.value==='string'?t.value.split(','):[];const custom=Array.isArray(t?.custom)?t.custom:typeof t?.custom==='string'?t.custom.split(','):[];return [...values,...custom].map(x=>f(String(x).trim())).filter(Boolean).join(', ')};
-  c.vuln=list(tr.dv); c.resist=list(tr.dr); c.immune=list(tr.di); c.cimmune=list(tr.ci); c.languages=list(tr.languages,v=>LANGUAGE_NAMES[String(v).toLowerCase()]||cap(v));
-
-  const own=items.filter(i=>!i.flags?.dnd5e?.cachedFor);
-  own.filter(i=>['feat','weapon'].includes(i.type)).forEach(i=>{
-    const y=i.system, act=Object.values(y.activities||{})[0]?.activation?.type||y.activation?.type;
-    const sec=i.flags?.['foundry-character-converter']?.section||({action:'actions',bonus:'bonus',reaction:'reactions',legendary:'legendary',lair:'lair',regional:'regional',trait:'traits',feature:'features'}[act]||(i.type==='weapon'?'actions':'traits'));
-    const r=y.uses?.recovery?.[0]; let name=i.name;
-    ,'i').test(name)) name+=` (${y.uses.max}/Day)`;
+    if(r?.period==='recharge'&&!/\\(Recharge\\s+\\d+(?:–\\d+)?\\)$/i.test(name)) name+=` (Recharge ${r.formula<6?r.formula+'–6':6})`;
+    else if(r?.period==='day'&&y.uses.max&&!/\\(\\s*\\d+\\s*\\/\\s*Day\\)$/i.test(name)) name+=` (${y.uses.max}/Day)`;
     const text=htmlText(y.description?.value,a,i).replace(new RegExp(`^${i.name.replace(/\W/g,'\\$&')}\\.\\s*`),'');
     c[sec][/^multiattack/i.test(name)?'unshift':'push']({name,text});
   });
