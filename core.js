@@ -304,9 +304,10 @@ const enrichCheckSave=(cmd,raw,actor,item)=>{
     const full=cmd==="concentration"?"Concentration":label;
     return (dc!==null&&dc!==undefined&&dc!==""?"DC "+dc+" ":"")+full+(fmt==="long"?" saving throw":"");
   }
-  const labels=skills.map(s=>SKILL_NAMES[s]?.[0]||TOOL_NAMES[s]||Object.values(SKILL_NAMES).find(v=>v[0].toLowerCase()===s)?.[0]||s);
+  const skillInfo=s=>SKILL_NAMES[s]||Object.values(SKILL_NAMES).find(v=>v[0].toLowerCase()===s);
+  const labels=skills.map(s=>skillInfo(s)?.[0]||TOOL_NAMES[s]||s);
   const toolLabels=tools.map(t=>TOOL_NAMES[t]||t),vehicleLabels=vehicles.map(v=>VEHICLE_NAMES[v]||v);
-  if(!ability&&skills[0])ability=SKILL_NAMES[skills[0]]?.[1]||"";
+  if(!ability&&skills[0])ability=skillInfo(skills[0])?.[1]||"";
   const abLabel=ABILITY_NAMES[ability]||"";
   if(!abLabel&&!labels.length)return null;
   const proficiencies=[...labels,...(cmd==="tool"?toolLabels:[]),...vehicleLabels];
