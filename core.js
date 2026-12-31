@@ -94,6 +94,10 @@ const resolvePath=(path,actor,item,activity)=>{
   if(activity&&p.join(".")==="labels.description.affects"){
     const a=activity.target?.affects||{};return a.special||([a.count,a.type].filter(Boolean).join(" ")||undefined);
   }
+  if(activity&&p.join(".")==="labels.description.template"){
+    const t=activity.target?.template||{};
+    return [t.size,t.type].filter(Boolean).join("-")+(t.size||t.type?" "+(t.units||"ft"):"")||undefined;
+  }
   if(activity&&p.join(".")==="labels.toHit")return fmtBonus(actorProf(actor)+abilityMod(actor,itemAbility(item,activity,actor)));
   if(p.join(".")==="attributes.prof")return actorProf(actor);
   if(p[0]==="type"&&p[1]==="config"&&p[2]==="label")return actor?.system?.details?.type?.custom||actor?.system?.details?.type?.value;
@@ -142,6 +146,18 @@ const activityDamageParts=(item,activity,actor)=>{
   return parts;
 };
 const enrichDamage=(cmd,raw,actor,item)=>{
+  if(raw.includes("&")&&!/\bactivity=/.test(raw)){
+    const globalAverage=/\baverage(?:=true)?\b/.test(raw),segments=raw.split(/\s*&\s*/);
+    const values=segments.map(segment=>{
+      if(globalAverage&&!/\baverage(?:=true)?\b/.test(segment))segment+=" average=true";
+      return enrichDamage(cmd,segment,actor,item);
+    });
+    if(values.some(v=>!v))return null;
+    const format=/\bformat=extended\b|\bextended\b/.test(raw)?"extended":/\bformat=long\b|\blong\b/.test(raw)?"long":"short";
+    const clean=values.map(v=>v.replace(/^Hit:\s*/,"").replace(/\s+damage$/i,""));
+    const joined=clean.join(" plus ");
+    return format==="extended"?"Hit: "+joined+" damage":format==="long"?joined+" damage":joined;
+  }
   const {named,rest}=tokenizeOptions(raw),activity=getActivity(item,cmd,named);
   const explicit=named.formula;
   let parts=[];
