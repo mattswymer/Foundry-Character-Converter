@@ -52,13 +52,19 @@ const getActivity=(owner,cmd,named={})=>{
   const types=cmd==="attack"?["attack"]:cmd==="heal"?["heal"]:cmd==="save"?["save"]:cmd==="check"||cmd==="skill"||cmd==="tool"?["check"]:cmd==="damage"?["attack","damage","save"]:cmd==="concentration"?["save"]:[];
   return acts.find(a=>types.includes(a.type)&&(cmd!=="damage"||a.damage?.parts?.length||a.damage?.includeBase))||null;
 };
-const actorProf=actor=>Number(actor?.system?.attributes?.prof??pb(actor?.system?.details?.cr??0));
+const actorProf=actor=>{
+  const raw=actor?.system?.attributes?.prof;
+  return raw!==null&&raw!==undefined&&raw!==""&&Number.isFinite(Number(raw))?Number(raw):pb(actor?.system?.details?.cr??0);
+};
 const abilityScore=(actor,k)=>Number(actor?.system?.abilities?.[k]?.value??10);
 const abilityMod=(actor,k)=>{
   const raw=actor?.system?.abilities?.[k]?.mod;
-  return raw!==null&&raw!==undefined&&Number.isFinite(Number(raw))?Number(raw):mod(abilityScore(actor,k));
+  return raw!==null&&raw!==undefined&&raw!==""&&Number.isFinite(Number(raw))?Number(raw):mod(abilityScore(actor,k));
 };
-const actorDc=(actor,k)=>Number(actor?.system?.abilities?.[k]?.dc??(8+actorProf(actor)+abilityMod(actor,k)));
+const actorDc=(actor,k)=>{
+  const raw=actor?.system?.abilities?.[k]?.dc;
+  return raw!==null&&raw!==undefined&&raw!==""&&Number.isFinite(Number(raw))?Number(raw):8+actorProf(actor)+abilityMod(actor,k);
+};
 const fmtBonus=n=>(Number(n)>=0?"+":"")+Number(n||0);
 const itemAbility=(item,activity,actor)=>{
   const explicit=activity?.attack?.ability||activity?.save?.ability?.[0]||activity?.check?.ability;
