@@ -285,27 +285,29 @@ const enrichAttack=(raw,actor,item)=>{
   else return null;
   if(!Number.isFinite(bonus))return null;
   const modeHint=String(named.attackMode||rest.find(x=>["melee","ranged","thrown"].includes(x.toLowerCase()))||"").toLowerCase();
-  const ranged=modeHint?["ranged","thrown"].includes(modeHint):activity?.attack?.type?.value==="ranged"||["simpleR","martialR","naturalR","firearm"].includes(item?.system?.type?.value);
+  const itemRange=item?.system?.range||{},activityRange=activity?.range||{};
+  const explicitRanged=activity?.attack?.type?.value==="ranged"||["simpleR","martialR","naturalR","firearm"].includes(item?.system?.type?.value);
+  const reachValue=itemRange.reach??(activity?.attack?.type?.value==="melee"?activityRange.value:null);
+  const rangeValue=itemRange.value??(explicitRanged?activityRange.value:null);
+  const bothModes=!modeHint&&reachValue!=null&&rangeValue!=null;
+  const ranged=modeHint?["ranged","thrown"].includes(modeHint):explicitRanged&&!bothModes;
   const classification=activity?.attack?.type?.classification|| (item?.type==="weapon"?"weapon":"spell");
-  const mode=named.attackMode||rest.find(x=>["melee","ranged","thrown"].includes(x.toLowerCase()))||(ranged?"ranged":"melee");
-  const reach=ranged?null:(item?.system?.range?.reach??(activity?.attack?.type?.value==="melee"?activity?.range?.value:null)??5);
-  const range=ranged?(item?.system?.range?.value??activity?.range?.value):null;
-  const unit=activity?.range?.units||item?.system?.range?.units||"ft";
+  const reach=modeHint&&ranged?null:reachValue??(!ranged?5:null);
+  const range=modeHint&&!ranged?null:rangeValue;
+  const unit=activityRange.units||itemRange.units||"ft";
   const target=activity?.target?.affects?.special||((activity?.target?.affects?.count||"1")+" target");
   const fmt=named.format|| (rest.includes("extended")?"extended":"short");
   if(fmt!=="extended")return fmt==="long"?fmtBonus(bonus)+" to hit":fmtBonus(bonus);
   const rules=actorRules(actor,item,named);
+  const rangeText=range!=null?"range "+range+(itemRange.long?"/"+itemRange.long:"")+" "+unit:"";
+  const reachText=reach!=null?"reach "+reach+" "+unit:"";
+  const distance=bothModes?[reachText,rangeText].filter(Boolean).join(" or "):ranged?rangeText:reachText;
   if(rules==="2024"){
-    const kind=(ranged?"Ranged":"Melee")+(classification==="spell"?" Spell":"")+" Attack Roll: ";
-    let details=fmtBonus(bonus);
-    if(ranged&&range)details+=", range "+range+(item?.system?.range?.long?"/"+item.system.range.long:"")+" "+unit;
-    else if(reach)details+=", reach "+reach+" "+unit;
-    return kind+details;
+    const kind=(bothModes?"Melee or Ranged":ranged?"Ranged":"Melee")+(classification==="spell"?" Spell":"")+" Attack Roll: ";
+    return kind+fmtBonus(bonus)+(distance?", "+distance:"");
   }
-  const kind=(ranged?"Ranged":"Melee")+" "+(classification==="spell"?"Spell":"Weapon")+" Attack: ";
-  let details=fmtBonus(bonus)+" to hit";
-  if(ranged&&range)details+=", range "+range+(item?.system?.range?.long?"/"+item.system.range.long:"")+" "+unit;
-  else if(reach)details+=", reach "+reach+" "+unit;
+  const kind=(bothModes?"Melee or Ranged":ranged?"Ranged":"Melee")+" "+(classification==="spell"?"Spell":"Weapon")+" Attack: ";
+  const details=fmtBonus(bonus)+" to hit"+(distance?", "+distance:"");
   const count=activity?.target?.affects?.count||"1";
   const targetText=activity?.target?.affects?.special||((count==="1"||count===1)?"one target":count+" targets");
   return kind+details+", "+targetText;
@@ -447,14 +449,17 @@ const spellcastingText=actor=>{
       const ordinal=level===1?"1st":level===2?"2nd":level===3?"3rd":level+"th";
       lines.push((level===0?"Cantrips (at will)":ordinal+" level"+slot)+": "+names.join(", "));
     }
-    const spellDisplayName=spell=>{
-      const linked=linkedFrequency(spell),uses=spell.system?.uses||{};
-      const max=linked?.max||Number(uses.max||0),spent=linked?.max?linked.spent:Number(uses.spent||0);
-      return max>0?spell.name+" ("+Math.max(0,max-spent)+")":spell.name;
-    };
-    const freqGroups=new Map();
-    for(const spell of frequencySpells){const freq=frequencyLabel(spell);if(!freqGroups.has(freq))freqGroups.set(freq,[]);freqGroups.get(freq).push(spellDisplayName(spell));}
-    for(const [freq,names] of [...freqGroups].sort((x,y)=>compareFrequencies(x[0],y[0])))lines.push(freq+": "+names.join(", "));
+    const freqGroups=new Map(),chosen=new Map();
+    for(const spell of frequencySpells){
+      const freq=frequencyLabel(spell),key=spell.name.trim().toLowerCase();
+      const previous=chosen.get(key);
+      if(!previous||compareFrequencies(freq,previous.freq)<0)chosen.set(key,{name:spell.name,freq});
+    }
+    for(const {name,freq} of chosen.values()){
+      if(!freqGroups.has(freq))freqGroups.set(freq,[]);
+      freqGroups.get(freq).push(name);
+    }
+    for(const [freq,names] of [...freqGroups].sort((x,y)=>compareFrequencies(x[0],y[0])))lines.push(freq+": "+names.sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"})).join(", "));
     blocks.push(lines.join("\n"));
   }
   return blocks.join("\n\n");
