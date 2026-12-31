@@ -175,7 +175,7 @@ test("save and activity lookup enrichers use exported actor data", () => {
 });
 
 test("item, reference, language, and roll enrichers become readable text", () => {
-  assert.equal(resolveEnrichers(mantle.system.description.value, actor, mantle), "Mantle Of Majesty casts Command.");
+  assert.equal(resolveEnrichers(mantle.system.description.value, actor, mantle), "Guinevere Crewe casts Command.");
   assert.equal(
     resolveEnrichers("&Reference[condition=charmed apply=false], &Reference[rule=\"Difficult Terrain\"], [[language deep]]", actor, mantle),
     "Charmed, Difficult Terrain, Deep Speech"
