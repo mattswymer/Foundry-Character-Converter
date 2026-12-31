@@ -89,22 +89,22 @@ return s+'}}';
 }
 function plain(c){let s=c.name+'\n'+c.size+' '+c.type+', '+c.alignment+'\nArmor Class '+c.ac+(c.armor?' ('+c.armor+')':'')+'\nHit Points '+c.hp+' ('+c.hd+')\nSpeed '+c.speed+'\n\n';s+=Object.entries(c.abilities).map(([k,v])=>k.toUpperCase()+' '+v+' ('+signed(mod(v))+')').join(' | ')+'\n\n';[['Saving Throws',c.saves],['Skills',c.skills],['Damage Vulnerabilities',c.vulnerabilities],['Damage Resistances',c.resistances],['Immunities',c.immunities],['Senses',c.senses],['Languages',c.languages],['Challenge',c.cr]].forEach(([k,v])=>{if(v)s+=k+' '+v+'\n'});const sec=(n,a)=>{if(a.length){s+='\n'+n+'\n';a.forEach(it=>s+=(it.name?it.name+'. ':'')+it.description+'\n')}};sec('Traits',c.traits);sec('Actions',c.actions);sec('Bonus Actions',c.bonus);sec('Reactions',c.reactions);sec('Legendary Actions',c.legendary);if(c.description)s+='\n'+c.description;return s}
 function markdownLK(c){
-const cleanHtml=(raw)=>String(raw||'').replace(/<\\/p>\\s*<p[^>]*>/gi,'\\n\\n').replace(/<\\/li>\\s*<li[^>]*>/gi,'\\n- ').replace(/<li[^>]*>/gi,'- ').replace(/<\\/li>/gi,'').replace(/<br\\s*\\/?>/gi,'\\n').replace(/<\\/div>/gi,'\\n\\n').replace(/<div[^>]*>/gi,'').replace(/<p[^>]*>/gi,'').replace(/<span[^>]*>/gi,'').replace(/<\\/span>/gi,'').replace(/<\\/p>/gi,'').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/[ \\t]+\\n/g,'\\n').trim();
-let s='# '+c.name+'\\n\\n*'+c.size+' '+c.type+', '+c.alignment+'*\\n\\n';
-s+='**Armor Class:** '+c.ac+(c.armor?' ('+c.armor+')':'')+'  \\n**Hit Points:** '+c.hp+' ('+c.hd+')  \\n**Speed:** '+c.speed+'\\n\\n';
-s+='| STR | DEX | CON | INT | WIS | CHA |\\n|---:|---:|---:|---:|---:|---:|\\n| '+Object.values(c.abilities).map(v=>v+' ('+signed(mod(v))+')').join(' | ')+' |\\n\\n';
-[['Saving Throws',c.saves],['Skills',c.skills],['Damage Vulnerabilities',c.vulnerabilities],['Damage Resistances',c.resistances],['Damage Immunities',c.immunities],['Senses',c.senses],['Languages',c.languages],['Challenge',c.cr]].forEach(([k,v])=>{if(v)s+='**'+k+'.** '+v+'  \\n'});
-const sec=(n,a)=>{if(a.length){s+='\\n## '+n+'\\n';a.forEach(it=>{s+='**'+(it.name||'Feature')+'.** '+cleanHtml(it.description)+'\\n\\n'})}};
-sec('Traits',c.traits);sec('Actions',c.actions);sec('Bonus Actions',c.bonus);sec('Reactions',c.reactions);sec('Legendary Actions',c.legendary);if(c.description)s+='\\n'+cleanHtml(c.description);return s;
+const cleanHtml=(raw)=>String(raw||'').replace(/<\/p>\s*<p[^>]*>/gi,'\n\n').replace(/<\/li>\s*<li[^>]*>/gi,'\n- ').replace(/<li[^>]*>/gi,'- ').replace(/<\/li>/gi,'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/div>/gi,'\n\n').replace(/<div[^>]*>/gi,'').replace(/<p[^>]*>/gi,'').replace(/<span[^>]*>/gi,'').replace(/<\/span>/gi,'').replace(/<\/p>/gi,'').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/[ \t]+\n/g,'\n').trim();
+let s='# '+c.name+'\n\n*'+c.size+' '+c.type+', '+c.alignment+'*\n\n';
+s+='**Armor Class:** '+c.ac+(c.armor?' ('+c.armor+')':'')+'  \n**Hit Points:** '+c.hp+' ('+c.hd+')  \n**Speed:** '+c.speed+'\n\n';
+s+='| STR | DEX | CON | INT | WIS | CHA |\n|---:|---:|---:|---:|---:|---:|\n| '+Object.values(c.abilities).map(v=>v+' ('+signed(mod(v))+')').join(' | ')+' |\n\n';
+[['Saving Throws',c.saves],['Skills',c.skills],['Damage Vulnerabilities',c.vulnerabilities],['Damage Resistances',c.resistances],['Damage Immunities',c.immunities],['Senses',c.senses],['Languages',c.languages],['Challenge',c.cr]].forEach(([k,v])=>{if(v)s+='**'+k+'.** '+v+'  \n'});
+const sec=(n,a)=>{if(a.length){s+='\n## '+n+'\n';a.forEach(it=>{s+='**'+(it.name||'Feature')+'.** '+cleanHtml(it.description)+'\n\n'})}};
+sec('Traits',c.traits);sec('Actions',c.actions);sec('Bonus Actions',c.bonus);sec('Reactions',c.reactions);sec('Legendary Actions',c.legendary);if(c.description)s+='\n'+cleanHtml(c.description);return s;
 }
 function fiveTools(c){
-const stat=(label,value)=>value?label+': '+value+'\\n':'';
-let s=c.name+'\\n'+c.size+' '+c.type+', '+c.alignment+'\\n\\n';
-s+=stat('Armor Class',c.ac+(c.armor?' ('+c.armor+')':''))+stat('Hit Points',c.hp+(c.hd?' ('+c.hd+')':''))+stat('Speed',c.speed)+'\\n';
-s+=Object.entries(c.abilities).map(([k,v])=>k.toUpperCase()+' '+v+' ('+signed(mod(v))+')').join(' | ')+'\\n\\n';
+const stat=(label,value)=>value?label+': '+value+'\n':'';
+let s=c.name+'\n'+c.size+' '+c.type+', '+c.alignment+'\n\n';
+s+=stat('Armor Class',c.ac+(c.armor?' ('+c.armor+')':''))+stat('Hit Points',c.hp+(c.hd?' ('+c.hd+')':''))+stat('Speed',c.speed)+'\n';
+s+=Object.entries(c.abilities).map(([k,v])=>k.toUpperCase()+' '+v+' ('+signed(mod(v))+')').join(' | ')+'\n\n';
 s+=stat('Saving Throws',c.saves)+stat('Skills',c.skills)+stat('Damage Vulnerabilities',c.vulnerabilities)+stat('Damage Resistances',c.resistances)+stat('Damage Immunities',c.immunities)+stat('Senses',c.senses)+stat('Languages',c.languages)+stat('Challenge',c.cr);
-const section=(title,arr)=>{if(arr.length){s+='\\n'+title+'\\n';arr.forEach(it=>{s+=(it.name?it.name+'. ':'')+String(it.description||'').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ')+'\\n'})}};
-section('Traits',c.traits);section('Actions',c.actions);section('Bonus Actions',c.bonus);section('Reactions',c.reactions);section('Legendary Actions',c.legendary);if(c.description)s+='\\n'+String(c.description).replace(/<[^>]*>/g,'');return s;
+const section=(title,arr)=>{if(arr.length){s+='\n'+title+'\n';arr.forEach(it=>{s+=(it.name?it.name+'. ':'')+String(it.description||'').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ')+'\n'})}};
+section('Traits',c.traits);section('Actions',c.actions);section('Bonus Actions',c.bonus);section('Reactions',c.reactions);section('Legendary Actions',c.legendary);if(c.description)s+='\n'+String(c.description).replace(/<[^>]*>/g,'');return s;
 }
 function render(){const c=creature();const f=val('format');const textOut=f==='foundry'?JSON.stringify(foundryData(c),null,2):f==='homebrewery'?hb(c):f==='legendkeeper'?markdownLK(c):f==='5etools'?fiveTools(c):plain(c);$('output').textContent=textOut;$('printOutput').textContent=f==='foundry'?'Foundry JSON export selected. Choose a text/Markdown format to print a statblock.':plain(c);$('status').textContent='Generated '+f+' output · '+c.name}
 ids.forEach(id=>$(id).addEventListener('input',render));$('format').addEventListener('change',render);
