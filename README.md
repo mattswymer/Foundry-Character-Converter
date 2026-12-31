@@ -49,14 +49,14 @@ If you need to keep a creature outside the browser, export it to a file.
 
 ## Running the project
 
-This is a static web application made from `index.html` and `core.js`. It uses JavaScript modules and loads PDF.js from a CDN for PDF text extraction.
+This is a static web application made from `index.html`, `core.js`, and `enrichers.js`. It uses JavaScript modules and loads PDF.js from a CDN for PDF text extraction.
 
 You can run it using a static web server or host it with a static-site service such as GitHub Pages. When running locally, serve the files over HTTP rather than opening `index.html` directly as a `file://` URL, since browsers may restrict JavaScript module loading.
 
 ## Notes and limitations
 
 - The converter focuses on NPCs and monsters; player character sheet conversion is outside its scope.
-- Conversion between formats is not guaranteed to preserve every source-specific feature, field, or markup tag.
+- Foundry round-trips preserve the converter's original section placement and skill modifiers. Other source-specific fields and markup may still require review.
 - Foundry enrichers are resolved into static text using the exported Actor and owning Item data. Supported commands include attack, damage, heal, save, check, skill, tool and vehicle checks, concentration, roll, item, lookup, language, references, and spellcasting.
 - Item-linked attack and damage enrichers use the owning weapon or feature's activities, base damage, versatile damage, ability modifiers, proficiency bonus, range, target, and damage types where those values are present in the export. Explicit formulas, multiple damage parts, averages, thrown attacks, and 2014/2024 extended attack formats are also supported.
 - The spellcasting enricher is converted into a static spellcasting block using exported spell Items, spellcasting ability, derived save DC and attack bonus, spell slots, innate-use frequencies, and linked Cast activity uses.
@@ -79,3 +79,4 @@ GitHub Actions runs the same tests on pushes and pull requests.
 
 - `index.html` — application interface, creature editing, browser Library, and import/export controls.
 - `core.js` — creature data model and format conversion functions.
+- `enrichers.js` — Foundry enricher and roll-data resolution, separated from the conversion code for easier maintenance.
