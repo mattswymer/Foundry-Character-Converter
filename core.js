@@ -29,7 +29,7 @@ function htmlText(html, actor, ownerItem) {
 
 export function fromFoundry(a) {
   const s=a.system, c=blank(), items=a.items||[], at=s.attributes||{}, tr=s.traits||{}, det=s.details||{};
-  c.name=a.name; c.cr=String(det.cr??0); if(c.cr==='0.125')c.cr='1/8'; if(c.cr==='0.25')c.cr='1/4'; if(c.cr==='0.5')c.cr='1/2';
+  c.name=a.name; c.legendaryIntro=a.flags?.['foundry-character-converter']?.legendaryIntro||''; c.cr=String(det.cr??0); if(c.cr==='0.125')c.cr='1/8'; if(c.cr==='0.25')c.cr='1/4'; if(c.cr==='0.5')c.cr='1/2';
   const P=pb(c.cr);
   AB.forEach(k=>c.abil[k]=s.abilities?.[k]?.value??10);
   c.size=SIZES[tr.size]||'Medium';
@@ -91,7 +91,7 @@ const words = v => (v||[]).map(x=>typeof x==='string'?x:words(x.resist||x.immune
 
 export function from5e(j) {
   const m=j.monster?.[0]||j, rules=/^(XMM|XPHB|XDMG)/i.test(String(m.source||''))||m.edition==='2024'?'2024':'2014', tag=v=>tags(v,rules), c=blank(), codes={L:'lawful',N:'neutral',C:'chaotic',G:'good',E:'evil',U:'unaligned',A:'any alignment'};
-  c.name=m.name; c.size=Object.values(SIZES).find(s=>s[0]===[].concat(m.size)[0])||'Medium';
+  c.name=m.name; c.legendaryIntro=m.legendaryHeader||''; c.size=Object.values(SIZES).find(s=>s[0]===[].concat(m.size)[0])||'Medium';
   c.type=typeof m.type==='string'?m.type:m.type?.type+(m.type?.tags?` (${m.type.tags.join(', ')})`:'');
   c.alignment=(m.alignment||[]).map(a=>codes[a]||a.special||'').join(' ')||'unaligned';
   const ac=[].concat(m.ac||10)[0]; c.ac=ac.ac??ac; c.armor=ac.from?tag(ac.from.join(', ')):'';
@@ -175,12 +175,12 @@ const meta = c => `${c.size} ${c.type}, ${c.alignment}`;
 const body = (c,head,entry,gap) => Object.entries(SECTIONS).filter(([k])=>c[k].length).map(([k,t])=>(k==='traits'?'':head(t))+c[k].map(entry).join(gap)).join(gap);
 
 export const toText = c => [c.name,meta(c),...top(c).map(x=>x.join(' ')),'STR DEX CON INT WIS CHA',scores(c).join(' '),...stats(c).map(x=>x.join(' ')),
-  body(c,t=>t+'\n',e=>(e.name?e.name+'. ':'')+e.text,'\n')].join('\n');
+  c.legendaryIntro||'',body(c,t=>t+'\n',e=>(e.name?e.name+'. ':'')+e.text,'\n')].filter(Boolean).join('\n');
 const table = c => `| STR | DEX | CON | INT | WIS | CHA |\n|:-:|:-:|:-:|:-:|:-:|:-:|\n|${scores(c).join('|')}|`;
 export const toMarkdown = c => `# ${c.name}\n\n*${meta(c)}*\n\n${top(c).map(([k,v])=>`**${k}** ${v}`).join('  \n')}\n\n${table(c)}\n\n${stats(c).map(([k,v])=>`**${k}** ${v}`).join('  \n')}\n\n`+
-  body(c,t=>`## ${t}\n\n`,e=>(e.name?`***${e.name}.*** `:'')+e.text.replace(/\n/g,'  \n'),'\n\n');
+  (c.legendaryIntro?`**Legendary Actions** ${c.legendaryIntro}\n\n`: '')+body(c,t=>`## ${t}\n\n`,e=>(e.name?`***${e.name}.*** `:'')+e.text.replace(/\n/g,'  \n'),'\n\n');
 export const toBrewery = c => `{{monster,frame\n## ${c.name}\n*${meta(c)}*\n___\n${top(c).map(([k,v])=>`**${k}** :: ${v}`).join('\n')}\n___\n${table(c)}\n___\n${stats(c).map(([k,v])=>`**${k}** :: ${v}`).join('\n')}\n___\n`+
-  body(c,t=>`### ${t}\n`,e=>(e.name?`***${e.name}.*** `:'')+e.text.replace(/\n/g,'\n:\n'),'\n:\n')+'\n}}';
+  (c.legendaryIntro?`### Legendary Actions\n${c.legendaryIntro}\n`: '')+body(c,t=>`### ${t}\n`,e=>(e.name?`***${e.name}.*** `:'')+e.text.replace(/\n/g,'\n:\n'),'\n:\n')+'\n}}';
 
 const split = s => s.split(/[,;]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
 const bonuses = s => Object.fromEntries([...s.matchAll(/([A-Za-z ]+?) *([+-]\d+)/g)].map(m=>[m[1].replace(/^[, ]+/,'').toLowerCase(),m[2]]));
@@ -193,6 +193,7 @@ export function to5e(c) {
     passive:+c.senses.match(/passive Perception (\d+)/i)?.[1]||10,senses:split(c.senses).filter(x=>!x.startsWith('passive')),languages:c.languages?c.languages.split(', '):[],cr:c.cr};
   [['vulnerable',c.vuln],['resist',c.resist],['immune',c.immune],['conditionImmune',c.cimmune]].forEach(([k,v])=>{if(v)m[k]=split(v)});
   [['trait','traits'],['feature','features'],['action','actions'],['bonus','bonus'],['reaction','reactions'],['legendary','legendary'],['lair','lair'],['regional','regional']].forEach(([k,f])=>{if(c[f].length)m[k]=c[f].map(e=>({name:e.name,entries:e.text.split('\n')}))});
+  if(c.legendaryIntro)m.legendaryHeader=c.legendaryIntro;
   return {_meta:{sources:[{json:'Homebrew',abbreviation:'HB',full:'Homebrew'}]},monster:[m]};
 }
 
@@ -202,7 +203,7 @@ export function toFoundry(c) {
   const saves=bonuses(c.saves), sk=bonuses(c.skills), t=v=>({value:[],custom:v});
   const items=Object.keys(SECTIONS).flatMap(k=>c[k].map(e=>{const a=id(), type={actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary'}[k];
     return {_id:id(),name:e.name||'Feature',type:'feat',img:'icons/svg/item-bag.svg',flags:{'foundry-character-converter':{section:k}},system:{type:{value:'monster'},description:{value:e.text.split('\n').map(p=>`<p>${esc(p)}</p>`).join('')},activities:type?{[a]:{_id:a,type:'utility',activation:{type,value:1}}}:{}}}}));
-  return {name:c.name,type:'npc',img:'icons/svg/mystery-man.svg',items,effects:[],system:{
+  return {name:c.name,type:'npc',img:'icons/svg/mystery-man.svg',flags:{'foundry-character-converter':{legendaryIntro:c.legendaryIntro||''}},items,effects:[],system:{
     abilities:Object.fromEntries(AB.map(k=>[k,{value:c.abil[k],proficient:(k in saves)||(FULL[k].toLowerCase() in saves)?1:0}])),
     attributes:{ac:{flat:c.ac,calc:'natural'},hp:{value:c.hp,max:c.hp,formula:c.hd},movement:{...speeds(c.speed),units:'ft'},senses:{special:c.senses}},
     details:{alignment:c.alignment,cr:crNum(c.cr),type:{value:c.type.toLowerCase()},biography:{value:`<p>${esc(c.notes)}</p>`}},
