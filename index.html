@@ -53,7 +53,7 @@ hr{border:0;height:4px;margin:8px 0;background:var(--red);clip-path:polygon(0 0,
 @media print{:root{--bg:#fff}nav,#msg,#paste,.add{display:none!important}main{margin:0;max-width:none;padding:0}#sheet{box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.entry{break-inside:avoid}}
 
 nav{position:sticky;top:0;z-index:2}button:disabled{opacity:.4}
-[popover]{inset:64px 12px auto auto;margin:0;padding:10px;background:var(--ui);color:var(--ink);border:1px solid #8896a0;border-radius:8px;box-shadow:0 8px 30px #0005}
+[popover]{position:fixed;inset:auto;margin:0;padding:10px;background:var(--ui);color:var(--ink);border:1px solid #8896a0;border-radius:8px;box-shadow:0 8px 30px #0005}
 [popover] div{display:flex;gap:6px;margin-bottom:6px}[popover] button:first-child{flex:1;text-align:left}
 #start{text-align:center;border:2px dashed #8896a0;border-radius:12px;padding:32px 16px;background:var(--ui)}#start textarea{min-height:140px;margin:12px 0}
 .remove{border:0;background:none;color:var(--red);padding:0 6px}@media(hover:hover){.remove{opacity:0}.entry:hover .remove,.remove:focus-visible{opacity:1}}
@@ -84,6 +84,7 @@ dialog{width:min(640px,92vw);box-sizing:border-box;background:var(--ui);color:va
 <script type="module">
 import * as C from './core.js';
 const $=id=>document.getElementById(id), KEY='creature-v1';
+document.querySelectorAll('[popover]').forEach(p=>p.addEventListener('beforetoggle',e=>{if(e.newState!=='open')return;const trigger=e.source||document.querySelector(`[popovertarget="${p.id}"]`);if(!trigger)return;const r=trigger.getBoundingClientRect();p.style.left=Math.max(8,Math.min(r.left,window.innerWidth-p.offsetWidth-8))+'px';p.style.top=Math.min(window.innerHeight-p.offsetHeight-8,r.bottom+6)+'px'}));
 let c=C.blank(), opt={ed:'14',columns:1};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s){c=s.c;opt=s.opt}}catch{}
 // Add newly supported sections when opening creatures saved by older versions.
