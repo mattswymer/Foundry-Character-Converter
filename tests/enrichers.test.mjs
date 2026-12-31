@@ -1,0 +1,200 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resolveEnrichers, fromFoundry } from "../core.js";
+
+class TestDOMParser {
+  parseFromString(html) {
+    const text = String(html ?? "")
+      .replace(/<br\\s*\\/?\\s*>/gi, "\\n")
+      .replace(/<\\/(?:p|div|li|h[1-6])>/gi, "\\n")
+      .replace(/<[^>]*>/g, "")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">");
+    return { querySelectorAll: () => [], body: { textContent: text } };
+  }
+}
+globalThis.DOMParser = TestDOMParser;
+
+const actor = {
+  _id: "actor-test",
+  name: "Guinevere Crewe",
+  type: "npc",
+  system: {
+    details: { cr: 10, type: { value: "humanoid" }, alignment: "neutral" },
+    attributes: {
+      spellcasting: "cha",
+      hp: { value: 89, max: 130 },
+      movement: { speeds: { walk: 30 } }
+    },
+    abilities: {
+      str: { value: 8, proficient: 0 },
+      dex: { value: 16, proficient: 1 },
+      con: { value: 14, proficient: 0 },
+      int: { value: 11, proficient: 0 },
+      wis: { value: 17, proficient: 0 },
+      cha: { value: 20, proficient: 1 }
+    },
+    traits: {
+      size: "med",
+      dv: { value: [] }, dr: { value: [] }, di: { value: [] }, ci: { value: [] },
+      languages: { value: ["common"] }
+    },
+    spells: { spell1: { value: 0, max: 3 } }
+  },
+  items: []
+};
+
+const shortbow = {
+  _id: "bow", name: "Shortbow", type: "weapon",
+  system: {
+    type: { value: "simpleR" },
+    range: { value: 80, long: 320, units: "ft" },
+    damage: { base: { number: 1, denomination: 6, types: ["piercing"] } },
+    activities: {
+      attack: {
+        _id: "attack", type: "attack",
+        attack: { ability: "", type: { value: "ranged", classification: "weapon" } },
+        range: { value: "80", units: "ft" },
+        target: { affects: { count: "1" } },
+        damage: { includeBase: true, parts: [] }
+      }
+    },
+    description: { value: "[[/attack extended]]. [[/damage extended]]." }
+  }
+};
+const mace = {
+  _id: "mace", name: "Mace", type: "weapon",
+  system: {
+    type: { value: "simpleM" }, properties: [],
+    range: { reach: 5, units: "ft" },
+    damage: { base: { number: 2, denomination: 6, bonus: "", types: ["bludgeoning"] } },
+    activities: {
+      attack: {
+        _id: "attack", type: "attack",
+        attack: { ability: "str", type: { value: "melee", classification: "weapon" } },
+        range: { value: 5, units: "ft" },
+        target: { affects: { count: "1" } },
+        damage: { includeBase: true, parts: [] }
+      }
+    },
+    description: { value: "[[/attack extended]]. [[/damage extended]]." }
+  }
+};
+const taunt = {
+  _id: "taunt", name: "Taunt", type: "feat",
+  system: {
+    type: { value: "monster" },
+    activities: {
+      save: { _id: "save", type: "save", save: { ability: ["cha"], dc: { formula: "18" } }, range: { value: "30", units: "ft" } }
+    },
+    description: {
+      value: "[[lookup @name]] requires a [[/save cha dc=@abilities.cha.dc format=long]]."
+    }
+  }
+};
+const mantle = {
+  _id: "mantle", name: "Mantle Of Majesty", type: "feat",
+  system: {
+    type: { value: "monster" },
+    description: { value: "[[lookup @name]] casts [[/item Compendium.dnd5e.spells.Item.command-id]]." },
+    activities: {
+      cast: {
+        _id: "cast", type: "cast", name: "Command",
+        spell: { uuid: "Compendium.dnd5e.spells.Item.command-id", level: 1 },
+        uses: { max: "1", spent: 0, recovery: [{ period: "day" }] }
+      }
+    }
+  }
+};
+const cachedCommand = {
+  _id: "cached-command", name: "Command", type: "spell",
+  flags: { dnd5e: { cachedFor: ".Item.mantle.Activity.cast" } },
+  system: { level: 1, method: "spell", uses: { max: "" } }
+};
+const innateCommand = {
+  _id: "innate-command", name: "Command", type: "spell",
+  system: { level: 1, method: "innate", uses: { max: "3", spent: 1, recovery: [{ period: "day" }] } }
+};
+const charmPerson = {
+  _id: "charm", name: "Charm Person", type: "spell",
+  system: { level: 1, method: "innate", uses: { max: "", recovery: [] } }
+};
+const spellcasting = {
+  _id: "spellcasting", name: "Spellcasting", type: "feat",
+  system: { type: { value: "monster" }, description: { value: "<p>[[/spellcasting]]</p>" }, activities: {} }
+};
+const unknown = {
+  _id: "unknown", name: "Unmapped Feature", type: "feat",
+  system: { type: { value: "monster" }, description: { value: "Unknown: [[/not-a-real-enricher]]." }, activities: {} }
+};
+actor.items.push(shortbow, mace, taunt, mantle, cachedCommand, innateCommand, charmPerson, spellcasting, unknown);
+
+test("weapon activity enrichers calculate attack, range, and base damage", () => {
+  assert.equal(
+    resolveEnrichers(shortbow.system.description.value, actor, shortbow),
+    "Ranged Weapon Attack: +7 to hit, range 80/320 ft, one target. Hit: 1d6 + 3 piercing damage."
+  );
+});
+
+test("weapon damage uses the correct ability modifier", () => {
+  assert.equal(
+    resolveEnrichers(mace.system.description.value, actor, mace),
+    "Melee Weapon Attack: +3 to hit, reach 5 ft, one target. Hit: 2d6 - 1 bludgeoning damage."
+  );
+});
+
+test("inline formulas resolve roll data and averages", () => {
+  assert.equal(
+    resolveEnrichers("[[/damage formula=\"2d6 + @mod\" type=bludgeoning average=true format=long]]", actor, mace),
+    "6 (2d6 - 1) bludgeoning damage"
+  );
+  assert.equal(
+    resolveEnrichers("[[/damage 1d6 bludgeoning & 1d4 fire average]]", actor, mace),
+    "3 (1d6) bludgeoning plus 2 (1d4) fire"
+  );
+});
+
+test("save and activity lookup enrichers use exported actor data", () => {
+  assert.equal(
+    resolveEnrichers(taunt.system.description.value, actor, taunt),
+    "Guinevere Crewe requires a DC 17 Charisma saving throw."
+  );
+  assert.equal(
+    resolveEnrichers("[[/save activity=save format=long]]", actor, taunt),
+    "DC 18 Charisma saving throw"
+  );
+  assert.equal(
+    resolveEnrichers("[[lookup @save.dc.value activity=save]]", actor, taunt),
+    "18"
+  );
+  assert.equal(
+    resolveEnrichers("[[lookup @labels.description.range activity=save]]", actor, taunt),
+    "30 ft"
+  );
+});
+
+test("item, reference, language, and roll enrichers become readable text", () => {
+  assert.equal(resolveEnrichers(mantle.system.description.value, actor, mantle), "Mantle Of Majesty casts Command.");
+  assert.equal(
+    resolveEnrichers("&Reference[condition=charmed apply=false], &Reference[rule=\"Difficult Terrain\"], [[language deep]]", actor, mantle),
+    "Charmed, Difficult Terrain, Deep Speech"
+  );
+  assert.equal(resolveEnrichers("[[/attack +5]]", actor, null), "+5");
+});
+
+test("spellcasting enricher groups slot, innate, and linked activity spells", () => {
+  const result = resolveEnrichers("[[/spellcasting]]", actor, spellcasting);
+  assert.match(result, /spell save DC 17, \+9 to hit/);
+  assert.match(result, /1\/Day: Command \(1\)/);
+  assert.match(result, /At Will: Charm Person/);
+  assert.match(result, /3\/Day: Command \(2\)/);
+});
+
+test("Foundry import resolves supported enrichers and warns about unknown ones", () => {
+  const creature = fromFoundry(actor);
+  assert.equal(creature.actions.find(x => x.name === "Shortbow").text,
+    "Ranged Weapon Attack: +7 to hit, range 80/320 ft, one target. Hit: 1d6 + 3 piercing damage.");
+  assert.match(creature.traits.find(x => x.name === "Spellcasting").text, /spell save DC 17/);
+  assert.ok(creature.warnings.some(w => w.includes("[[/not-a-real-enricher]]")));
+});
