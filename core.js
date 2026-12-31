@@ -54,7 +54,10 @@ const getActivity=(owner,cmd,named={})=>{
 };
 const actorProf=actor=>Number(actor?.system?.attributes?.prof??pb(actor?.system?.details?.cr??0));
 const abilityScore=(actor,k)=>Number(actor?.system?.abilities?.[k]?.value??10);
-const abilityMod=(actor,k)=>Number.isFinite(Number(actor?.system?.abilities?.[k]?.mod))?Number(actor.system.abilities[k].mod):mod(abilityScore(actor,k));
+const abilityMod=(actor,k)=>{
+  const raw=actor?.system?.abilities?.[k]?.mod;
+  return raw!==null&&raw!==undefined&&Number.isFinite(Number(raw))?Number(raw):mod(abilityScore(actor,k));
+};
 const actorDc=(actor,k)=>Number(actor?.system?.abilities?.[k]?.dc??(8+actorProf(actor)+abilityMod(actor,k)));
 const fmtBonus=n=>(Number(n)>=0?"+":"")+Number(n||0);
 const itemAbility=(item,activity,actor)=>{
