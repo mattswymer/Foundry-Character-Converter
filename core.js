@@ -288,7 +288,7 @@ const enrichAttack=(raw,actor,item)=>{
   const itemRange=item?.system?.range||{},activityRange=activity?.range||{};
   const explicitRanged=activity?.attack?.type?.value==="ranged"||["simpleR","martialR","naturalR","firearm"].includes(item?.system?.type?.value);
   const reachValue=itemRange.reach??(activity?.attack?.type?.value==="melee"?activityRange.value:null);
-  const rangeValue=itemRange.value??(explicitRanged?activityRange.value:null);
+  const rangeValue=itemRange.value??(explicitRanged||modeHint==="thrown"||modeHint==="ranged"?activityRange.value:null);
   const bothModes=!modeHint&&reachValue!=null&&rangeValue!=null;
   const ranged=modeHint?["ranged","thrown"].includes(modeHint):explicitRanged&&!bothModes;
   const classification=activity?.attack?.type?.classification|| (item?.type==="weapon"?"weapon":"spell");
