@@ -43,15 +43,16 @@ try{const s=JSON.parse(localStorage.getItem(KEY));if(s){c=s.c;opt=s.opt}}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({c,opt}))}catch{}};
 const esc=s=>String(s??'').replace(/[&<>"]/g,m=>`&#${m.charCodeAt(0)};`);
 const E=(p,v)=>`<span contenteditable="plaintext-only" data-p="${p}">${esc(v)}</span>`;
-const row=(label,p,v)=>`<div class="red"><b>${label}</b> ${E(p,v)}</div>`;
-const paren=(a,av,b,bv)=>`<div class="red"><b>${a}</b> ${E(av,c[av])} (${E(bv,c[bv])})</div>`;
+const hasValue=v=>String(v??'').trim().length>0;
+const row=(label,p,v)=>hasValue(v)?`<div class="red"><b>${label}</b> ${E(p,v)}</div>`:'';
+const paren=(label,av,bv)=>`<div class="red"><b>${label}</b> ${E(av,c[av])}${hasValue(c[bv])?` (${E(bv,c[bv])})`:''}</div>`;
 const m=k=>C.sign(C.mod(c.abil[k]));
 
 function render(){
   const v24=opt.ed==='24', ab=k=>E('abil.'+k,c.abil[k]);
   let h=`<h1>${E('name',c.name)}</h1><p><i>${E('size',c.size)} ${E('type',c.type)}, ${E('alignment',c.alignment)}</i></p><hr>`;
-  h+=v24?`<div class="red"><b>AC</b> ${E('ac',c.ac)} &emsp; <b>Initiative</b> <span data-init>${m('dex')} (${10+C.mod(c.abil.dex)})</span></div>`+paren('HP','hp','','hd')+row('Speed','speed',c.speed)
-    :paren('Armor Class','ac','','armor')+paren('Hit Points','hp','','hd')+row('Speed','speed',c.speed)+'<hr>';
+  h+=v24?`<div class="red"><b>AC</b> ${E('ac',c.ac)} &emsp; <b>Initiative</b> <span data-init>${m('dex')} (${10+C.mod(c.abil.dex)})</span></div>`+paren('HP','hp','hd')+row('Speed','speed',c.speed)
+    :paren('Armor Class','ac','armor')+paren('Hit Points','hp','hd')+row('Speed','speed',c.speed)+'<hr>';
   h+=v24?`<table><tr><th></th><th>Score</th><th>Mod</th><th>Save</th></tr>${C.AB.map(k=>{const full={str:'Strength',dex:'Dexterity',con:'Constitution',int:'Intelligence',wis:'Wisdom',cha:'Charisma'}[k];const s=c.saves.match(new RegExp(full+'\\s*([+-]\\d+)','i'))?.[1];return `<tr><th>${k.toUpperCase()}</th><td>${ab(k)}</td><td data-m="${k}">${m(k)}</td><td>${s??m(k)}</td></tr>`}).join('')}</table>`
     :`<table><tr>${C.AB.map(k=>`<th>${k.toUpperCase()}</th>`).join('')}</tr><tr>${C.AB.map(k=>`<td>${ab(k)} (<span data-m="${k}">${m(k)}</span>)</td>`).join('')}</tr></table><hr>`;
   h+=(v24?[['Skills','skills'],['Vulnerabilities','vuln'],['Resistances','resist'],['Immunities','immune'],['Condition Immunities','cimmune']]
@@ -119,6 +120,8 @@ $('wide').onchange=e=>{opt.wide=e.target.checked;render()};
 const output=()=>{const f=$('fmt').value;return f==='foundry'?[JSON.stringify(C.toFoundry(c),null,2),'json']:f==='5e'?[JSON.stringify(C.to5e(c),null,2),'json']:f==='text'?[C.toText(c),'txt']:f==='brew'?[C.toBrewery(c),'md']:[C.toMarkdown(c),'md']};
 $('dl').onclick=()=>{const [t,ext]=output(), a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download=c.name.replace(/[^\w-]+/g,'-')+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('copy').onclick=async e=>{try{await navigator.clipboard.writeText(output()[0]);e.target.textContent='Copied';setTimeout(()=>e.target.textContent='Copy',1500)}catch{$('msg').innerHTML='<li>Copy was blocked. Use Download instead.</li>'}};
-$('print').onclick=()=>print();
+const printTitle=()=>`${c.name.trim()||'Creature'} (${opt.ed==='24'?'2024':'2014'})`;
+$('print').onclick=()=>{document.title=printTitle();print()};
+addEventListener('afterprint',()=>{document.title='Creature Converter'});
 render();
 </script></body></html>
