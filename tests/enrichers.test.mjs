@@ -460,3 +460,16 @@ test("Foundry import does not duplicate an existing recharge or per-day suffix",
   featureActor.items[0].system.uses = { recovery: [{ period: "recharge", formula: 5 }] };
   assert.equal(fromFoundry(featureActor).traits[0].name, "Arcane Pulse (Recharge 5–6)");
 });
+
+test("legendary action intro survives Foundry and 5eTools round-trips", () => {
+  const source = blank();
+  source.name = "Ancient Wyrm";
+  source.legendaryIntro = "Ancient Wyrm can take 2 legendary actions.";
+  source.legendary = [{ name: "Wing Attack", text: "The wyrm beats its wings." }];
+  const foundry = fromFoundry(toFoundry(source));
+  assert.equal(foundry.legendaryIntro, source.legendaryIntro);
+  const fiveETools = from5e(to5e(source));
+  assert.equal(fiveETools.legendaryIntro, source.legendaryIntro);
+  assert.match(toText(source), /Ancient Wyrm can take 2 legendary actions/);
+  assert.match(toMarkdown(source), /Ancient Wyrm can take 2 legendary actions/);
+});
