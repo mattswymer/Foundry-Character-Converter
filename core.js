@@ -267,7 +267,7 @@ const enrichAttack=(raw,actor,item)=>{
   } else if(item?.type==="weapon")bonus=abilityMod(actor,ability)+actorProf(actor);
   else return null;
   if(!Number.isFinite(bonus))return null;
-  const modeHint=named.attackMode||rest.find(x=>["melee","ranged","thrown"].includes(x.toLowerCase()));
+  const modeHint=String(named.attackMode||rest.find(x=>["melee","ranged","thrown"].includes(x.toLowerCase()))||"").toLowerCase();
   const ranged=modeHint?["ranged","thrown"].includes(modeHint):activity?.attack?.type?.value==="ranged"||["simpleR","martialR","naturalR","firearm"].includes(item?.system?.type?.value);
   const classification=activity?.attack?.type?.classification|| (item?.type==="weapon"?"weapon":"spell");
   const mode=named.attackMode||rest.find(x=>["melee","ranged","thrown"].includes(x.toLowerCase()))||(ranged?"ranged":"melee");
