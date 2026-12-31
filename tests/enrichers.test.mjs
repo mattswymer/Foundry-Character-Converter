@@ -260,6 +260,18 @@ test("save and activity lookup enrichers use exported actor data", () => {
   );
 });
 
+test("lookup resolves derived skill totals and passive scores", () => {
+  const skillActor = {
+    ...actor,
+    system: {
+      ...actor.system,
+      skills: { prc: { value: 1, ability: "wis", bonuses: { passive: 2 } } }
+    }
+  };
+  assert.equal(resolveEnrichers("[[lookup @skills.prc.total]]", skillActor, null), "7");
+  assert.equal(resolveEnrichers("[[lookup @skills.prc.passive]]", skillActor, null), "19");
+});
+
 test("item, reference, language, and roll enrichers become readable text", () => {
   assert.equal(resolveEnrichers(mantle.system.description.value, actor, mantle), "Guinevere Crewe casts Command.");
   assert.equal(
