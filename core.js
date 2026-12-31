@@ -158,12 +158,12 @@ export function fromText(raw) {
   c.cr=String(c.cr).match(/[\d/]+/)?.[0]||'0';
   // D&D Beyond 2025 uses labeled rows: STR 10 +0 +0 (score, modifier, save).
   // Match by ability name so the two Mod/Save column groups don't shift the scores.
-  const abilityRows = [...text.matchAll(/(?:^|\\n)\\s*(STR|DEX|CON|INT|WIS|CHA)\\s+(\\d{1,2})\\s+([+\\-−–]\\d+)\\s+([+\\-−–]\\d+)(?=\\s*(?:\\n|$))/gim)];
+  const abilityRows = [...text.matchAll(/(?:^|\n)\s*(STR|DEX|CON|INT|WIS|CHA)\s+(\d{1,2})\s+([+\-−–]\d+)\s+([+\-−–]\d+)(?=\s*(?:\n|$))/gim)];
   const abilityMap = Object.fromEntries(abilityRows.map(m => [m[1].toLowerCase(), m[2]]));
   const saveMap = Object.fromEntries(abilityRows.map(m => [m[1].toLowerCase(), m[4]]));
-  const sc = [...text.matchAll(/\\b(\\d{1,2}) *\\( *[+\\-−–]\\d+ *\\)/g)];
+  const sc = [...text.matchAll(/\b(\d{1,2}) *\( *[+\-−–]\d+ *\)/g)];
   AB.forEach((k, i) => {
-    const fallback = sc.length >= 6 ? sc[i][1] : text.match(new RegExp('\\\\b' + k + ' +(\\\\d+)', 'i'))?.[1];
+    const fallback = sc.length >= 6 ? sc[i][1] : text.match(new RegExp('\\b' + k + ' +(\\d+)', 'i'))?.[1];
     const v = abilityMap[k] ?? fallback;
     if (v) c.abil[k] = +v;
     else c.warnings.push(k.toUpperCase() + ' score not found.');
