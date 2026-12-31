@@ -243,8 +243,20 @@ test("save and activity lookup enrichers use exported actor data", () => {
     "Dexterity (Thieves' Tools) check"
   );
   assert.equal(
-    resolveEnrichers("[[/check skill=acr tool=thief dc=15 format=long]]", actor, taunt),
+    resolveEnrichers("[[/check skill=acr tool=thief dc=15 format=long rules=2024]]", actor, taunt),
     "DC 15 Dexterity (Acrobatics) check using Thieves' Tools"
+  );
+  assert.equal(
+    resolveEnrichers("[[/check skill=acr tool=thief dc=15 format=long rules=2014]]", actor, taunt),
+    "DC 15 Dexterity (Acrobatics) check"
+  );
+  assert.equal(
+    resolveEnrichers("[[/tool tool=thief format=long]]", actor, taunt),
+    "Dexterity (Thieves' Tools) check"
+  );
+  assert.equal(
+    resolveEnrichers("[[/tool vehicle=water format=long]]", actor, taunt),
+    "Wisdom (Water Vehicles) check"
   );
 });
 
