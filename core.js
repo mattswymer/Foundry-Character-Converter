@@ -3,6 +3,7 @@ import { SPELL_UUIDS } from './spell-uuids.js';
 import { SPELL_DATA } from './spell-data.js';
 import { MONSTER_FEATURE_DATA } from './monster-feature-data.js';
 import { ITEM_DATA } from './item-data.js';
+import { buildFeatureEffects } from './active-effects.js';
 export { resolveEnrichers };
 
 export const AB = ['str','dex','con','int','wis','cha'];
@@ -470,32 +471,7 @@ export function toFoundry(c,edition) {
     if(uses)system.uses=uses;
     else if(template)system.uses={max:'',spent:0,recovery:[]};
     const itemId=id();
-    const effects=(template?.effects||[]).map(effect=>{const copy=structuredClone(effect);copy._id=id();delete copy._key;return copy;});
-    // AC bonuses described by a trait belong to that trait as a transferable
-    // Active Effect, not in the actor's AC formula.
-    const acBonusMatch=String(e.text||'').match(/\\bAC\\b[^.]*\\b(?:includes|include|adds?) (?:its |the )?(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) (?:bonus|modifier)\\b/i);
-    if(acBonusMatch){
-      const ability=acBonusMatch[1].slice(0,3).toLowerCase();
-      effects.push({
-        _id:id(),
-        name:e.name||'AC Bonus',
-        img:template?.img||'icons/svg/item-bag.svg',
-        type:'base',
-        system:{changes:[{
-          key:'system.attributes.ac.bonus',
-          value:`@abilities.${ability}.mod`,
-          priority:null,
-          type:'add'
-        }]},
-        disabled:false,
-        duration:{},
-        description:'',
-        tint:'#ffffff',
-        transfer:true,
-        statuses:[],
-        flags:{}
-      });
-    }
+    const effects=buildFeatureEffects(e,template,id);
     const flags={...(template?.flags||{}),'foundry-character-converter':{...(template?.flags?.['foundry-character-converter']||{}),section}};
     const sourceId=template?('Compendium.dnd5e.'+templatePack+'.Item.'+template._id):null;
     const stats={...(template?._stats||{}),compendiumSource:sourceId,duplicateSource:null,exportSource:null};
