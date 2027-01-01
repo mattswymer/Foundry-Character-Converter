@@ -1,5 +1,5 @@
-// Generated from foundryvtt/dnd5e 6.2.x packs/_source/spells. Do not edit manually.
-export const SPELL_INDEX_VERSION = "6.2.x";
+// Generated from foundryvtt/dnd5e 6.1.x packs/_source/spells. Do not edit manually.
+export const SPELL_INDEX_VERSION = "6.1.x";
 export const SPELL_UUIDS = Object.freeze({
   "alarm": "Compendium.dnd5e.spells.Item.7p9IuWrSWFgfyQo2",
   "animalfriendship": "Compendium.dnd5e.spells.Item.hDOENzjuj5WpLq7B",
@@ -319,6 +319,5 @@ export const SPELL_UUIDS = Object.freeze({
   "sparethedying": "Compendium.dnd5e.spells.Item.8zT7njvqbpXs4Cel",
   "thaumaturgy": "Compendium.dnd5e.spells.Item.MUO1uYN7JR1hm4dR",
   "truestrike": "Compendium.dnd5e.spells.Item.mGGlcLdggHwcL7MG",
-  "viciousmockery": "Compendium.dnd5e.spells.Item.cdrYKaFi98YWaBMw",
-  "conjuredflameblade": "Compendium.dnd5e.spells.Item.8cPlf8sC5j7O6mTv"
+  "viciousmockery": "Compendium.dnd5e.spells.Item.cdrYKaFi98YWaBMw"
 });
