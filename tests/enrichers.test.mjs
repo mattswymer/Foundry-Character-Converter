@@ -552,7 +552,14 @@ test("Foundry export preserves gear, initiative, and structured senses", () => {
   source.initiative="+3";
   source.senses="darkvision 60 ft., blindsight 30 ft., passive Perception 14";
   const exported=toFoundry(source);
-  assert.deepEqual(exported.items.filter(x=>x.type==="loot").map(x=>x.name),["Longsword","Shield"]);
+  assert.deepEqual(exported.items.filter(x=>x.type==="loot").map(x=>x.name),[]);
+  const longsword=exported.items.find(x=>x.name==="Longsword");
+  const shield=exported.items.find(x=>x.name==="Shield");
+  assert.equal(longsword.type,"weapon");
+  assert.equal(longsword.flags.core.sourceId.startsWith("Compendium.dnd5e.items.Item."),true);
+  assert.equal(shield.type,"equipment");
+  assert.equal(shield.system.type.value,"shield");
+  assert.equal(shield.flags.core.sourceId.startsWith("Compendium.dnd5e.items.Item."),true);
   assert.equal(exported.system.attributes.init.roll.bonus,"+3");
   assert.equal(exported.system.attributes.senses.ranges.darkvision,60);
   assert.equal(exported.system.attributes.senses.ranges.blindsight,30);
