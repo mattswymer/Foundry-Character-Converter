@@ -406,33 +406,46 @@ export function toFoundry(c,edition) {
       flags:{'foundry-character-converter':{section}},system};
   }));;
   const spellcastingEntry=Object.keys(SECTIONS).flatMap(section=>(c[section]||[]).map(entry=>({section,entry})))
-    .find(({entry})=>/^spellcasting$/i.test(entry.name||''));
+    .find(({entry})=>/spellcasting/i.test(entry.name||''));
   let spellAbility=c.spellcastingAbility||'int',casterLevel=0;
   const spellSlots={},spellItems=[];
   if(spellcastingEntry){
     const text=spellcastingEntry.entry.text||'';
     const levelMatch=text.match(/\b(\d+)(?:st|nd|rd|th)-level spellcaster\b/i);
     if(levelMatch)casterLevel=Number(levelMatch[1]);
-    const abilityMatch=text.match(/spellcasting ability is (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)/i);
-    if(abilityMatch)spellAbility=abilityMatch[1].slice(0,3).toLowerCase();
-    const slotRe=/(\d+)(?:st|nd|rd|th)\s+level\s*\((\d+)\s+slots?\)\s*:\s*([^\n]+)/gi;
-    for(const m of text.matchAll(slotRe)){
-      const level=Number(m[1]),count=Number(m[2]);
-      spellSlots['spell'+level]={value:count,override:null};
-      for(const rawName of m[3].split(',')){
+    const abilityMatch=text.match(/spellcasting ability is (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)|using (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) as the spellcasting ability/i);
+    if(abilityMatch)spellAbility=(abilityMatch[1]||abilityMatch[2]).slice(0,3).toLowerCase();
+    const innate=/innate/i.test(spellcastingEntry.entry.name||'')||/innately cast/i.test(text);
+    const addSpells=(rawNames,level,method,uses={max:'',recovery:[],spent:0})=>{
+      for(const rawName of rawNames.split(',')){
         const name=rawName.trim().replace(/\s*\([^)]*\)\s*$/,'');
         if(!name)continue;
         spellItems.push({_id:id(),name,type:'spell',img:'icons/svg/book.svg',
-          system:{level,school:'',ability:spellAbility,method:'spell',prepared:1,
-            uses:{max:'',recovery:[],spent:0},activities:{}}});
+          system:{level,school:'',ability:spellAbility,method,prepared:1,uses:{...uses},activities:{}}});
       }
+    };
+    if(innate){
+      const frequencyRe=/^(At will|\d+\s*\/day(?:\s+each)?):\s*(.+)$/gim;
+      for(const m of text.matchAll(frequencyRe)){
+        const atWill=/^at will$/i.test(m[1]),count=atWill?0:Number(m[1].match(/\d+/)?.[0]||0);
+        addSpells(m[2],0,'innate',atWill?{max:'',recovery:[],spent:0}:{max:String(count),recovery:[{period:'day'}],spent:0});
+      }
+    }else{
+      const slotRe=/(\d+)(?:st|nd|rd|th)\s+level\s*\((\d+)\s+slots?\)\s*:\s*([^\n]+)/gi;
+      for(const m of text.matchAll(slotRe)){
+        const level=Number(m[1]),count=Number(m[2]);
+        spellSlots['spell'+level]={value:count,override:null};
+        addSpells(m[3],level,'spell');
+      }
+      const atWillRe=/^(At will|Cantrips(?: \(at will\))?):\s*(.+)$/gim;
+      for(const m of text.matchAll(atWillRe))addSpells(m[2],0,'spell');
     }
     const feature=items.find(item=>item.name===spellcastingEntry.entry.name);
     if(feature){
       const castId=id();
       feature.system.description.value='<p>[[/spellcasting]]</p>';
       feature.system.activities={[castId]:{_id:castId,type:'cast',name:'',activation:{type:'',override:true,condition:''},
-        consumption:{scaling:{allowed:false},spellSlot:true,targets:[]},description:{value:'',chatFlavor:''},
+        consumption:{scaling:{allowed:false},spellSlot:!innate,targets:[]},description:{value:'',chatFlavor:''},
         duration:{units:'inst',expiry:null,concentration:false,override:false},range:{units:'self',override:false},
         target:{template:{contiguous:false,stationary:false,units:'ft'},affects:{choice:false},override:false,prompt:true},
         uses:{spent:0,recovery:[]},spell:{challenge:{override:false},properties:[],spellbook:true,uuid:null,ability:spellAbility}}};
