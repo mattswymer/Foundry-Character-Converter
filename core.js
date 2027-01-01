@@ -2,6 +2,7 @@ import { resolveEnrichers, spellcastingText, LANGUAGE_NAMES, ABILITY_NAMES } fro
 import { SPELL_UUIDS } from './spell-uuids.js';
 import { SPELL_DATA } from './spell-data.js';
 import { MONSTER_FEATURE_DATA } from './monster-feature-data.js';
+import { ITEM_DATA } from './item-data.js';
 export { resolveEnrichers };
 
 export const AB = ['str','dex','con','int','wis','cha'];
@@ -333,25 +334,30 @@ export function toFoundry(c,edition) {
     const distance=tail.match(/(?:reach\s+[\d.]+\s*(?:ft\.?|self)|range\s+[\d.]+(?:\s*\/\s*[\d.]+)?\s*ft\.?)/i);
     return distance?attack.headerEnd+distance.index+distance[0].length:attack.headerEnd;
   };
-  const buildEntry=(section,e)=>{
+  const buildEntry=(section,e,itemTemplate=null)=>{
     const activityId=id(),attack=parseAttack(e.text),damages=parseDamages(e.text);
     const save=e.text.match(/\bDC\s*(\d+)\s+((?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma))\s+saving throw\b/i);
     const check=e.text.match(/\bDC\s*(\d+)\s+((?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma))(?:\s*\(([^)]+)\))?\s+check\b/i);
     const heal=e.text.match(/\b(?:regains?|restores?|heals?)\s+(?:(\d+)\s*)?\(([^)]+)\)\s+hit points\b/i)
       ||e.text.match(/\b(?:regains?|restores?|heals?)\s+((?:\d+d\d+|\d+)(?:\s*[+-]\s*\d+)?)\s+hit points\b/i);
     let activity=null,description=e.text,systemRange={units:'ft'};
-    const damage=damages.length>0,weaponAttack=!!attack&&attack.classification==='weapon'&&attack.mode!=='both';
+    const damage=damages.length>0,weaponAttack=!!attack&&attack.classification==='weapon';
     const baseDamage=weaponAttack?damages[0]:null;
-    const parts=(weaponAttack?damages.slice(1):damages).map(d=>damagePart(d.formula,d.type));
-    const weaponBase=baseDamage?(()=>{
-      const m=baseDamage.formula.match(/^(\d+)d(\d+)(?:\s*([+-])\s*(\d+))?$/i);
-      const ability=attack.mode==='ranged'?'dex':'str',modifier=mod(c.abil[ability]);
-      if(!m)return {types:[baseDamage.type],number:0,denomination:0,bonus:'',scaling:{mode:'',number:1},custom:{enabled:true,formula:baseDamage.formula},modifiers:[]};
+    const versatileDamage=weaponAttack&&itemTemplate?.system?.properties?.includes('ver')&&damages.length>1&&damages[1].type===damages[0].type?damages[1]:null;
+    const extraDamages=weaponAttack?damages.slice(1+(versatileDamage?1:0)):damages;
+    const parts=extraDamages.map(d=>damagePart(d.formula,d.type));
+    const weaponDamageData=(entry,ability)=>{
+      const m=entry.formula.match(/^(\d+)d(\d+)(?:\s*([+-])\s*(\d+))?$/i);
+      const modifier=mod(c.abil[ability]);
+      if(!m)return {types:[entry.type],number:0,denomination:0,bonus:'',scaling:{mode:'',number:1},custom:{enabled:true,formula:entry.formula},modifiers:[]};
       const rawBonus=m[4]?Number(m[4])*(m[3]==='-'?-1:1):0;
       const delta=rawBonus-modifier;
       const bonus=m[4]?(delta===0?'@mod':modifier===0?String(rawBonus):'@mod '+(delta>0?'+':'-')+' '+Math.abs(delta)) :'';
-      return {types:[baseDamage.type],number:Number(m[1]),denomination:Number(m[2]),bonus,scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
-    })():{types:[],number:0,denomination:0,bonus:'',scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
+      return {types:[entry.type],number:Number(m[1]),denomination:Number(m[2]),bonus,scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
+    };
+    const weaponAbility=attack?.mode==='ranged'?'dex':'str';
+    const weaponBase=baseDamage?weaponDamageData(baseDamage,weaponAbility):{types:[],number:0,denomination:0,bonus:'',scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
+    const weaponVersatile=versatileDamage?weaponDamageData(versatileDamage,weaponAbility):null;
     const replaceDamages=()=>{
       if(!damage)return;
       // Replace from right to left so source offsets remain valid.
@@ -369,10 +375,13 @@ export function toFoundry(c,edition) {
       const attackAbility=e.attackMeta?.ability||(attack.mode==='ranged'?'dex':'str');
       const abilityForMath=attackAbility==='spellcasting'?(c.spellcastingAbility||'int'):attackAbility;
       const expectedBonus=mod(c.abil[abilityForMath])+pb(c.cr),flatAttack=attack.bonus!==expectedBonus;
+      const attackConfig={flat:flatAttack,bonus:flatAttack?String(attack.bonus):''};
+      if(!itemTemplate){
+        attackConfig.ability=weaponAttack?'':attackAbility;
+        attackConfig.type=weaponAttack?{value:'',classification:''}:{value:attack.mode==='both'?'melee':attack.mode,classification:attack.classification};
+      }
       activity={_id:activityId,type:'attack',activation:{type:activation(section),value:1},
-        attack:{flat:flatAttack,bonus:flatAttack?String(attack.bonus):'',
-          ability:weaponAttack?'':attackAbility,
-          type:weaponAttack?{value:'',classification:''}:{value:attack.mode==='both'?'melee':attack.mode,classification:attack.classification}},
+        attack:attackConfig,
         range:weaponAttack?{units:'ft'}:{...range,long:attack.longRange??null},
         target:{affects:{count:String(attack.count),type:'creature'}},
         damage:{includeBase:weaponAttack,parts}};
@@ -412,7 +421,7 @@ export function toFoundry(c,edition) {
       range:{value:attack.range,long:attack.longRange,reach:attack.reach,units:'ft'},
       proficient:1,uses:{max:'',recovery:[],spent:0},
       type:{value:attack.mode==='ranged'?'martialR':'martialM',baseItem:String(e.name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')},
-      properties:['gear'],damage:{base:weaponBase,versatile:{types:[],custom:{enabled:false},modifiers:[],scaling:{number:1}}},
+      properties:['gear'],damage:{base:weaponBase,...(weaponVersatile?{versatile:weaponVersatile}:itemTemplate?{}:{versatile:{types:[],custom:{enabled:false},modifiers:[],scaling:{number:1}}})},
       identified:true,equipped:true,attunement:'',quantity:1,weight:{value:0,units:'lb'},ammunition:{},mastery:'',
       armor:{value:null},identifier:String(e.name||'weapon').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),
       unidentified:{description:''},container:null,rarities:[],attuned:false,crew:{value:[]}
@@ -420,7 +429,11 @@ export function toFoundry(c,edition) {
     return {activity,description,systemRange,weapon};
   };
   const items=Object.keys(SECTIONS).flatMap(section=>c[section].map(e=>{
-    const built=buildEntry(section,e),template=MONSTER_FEATURE_DATA[normalizeFeatureName(e.name)];
+    const itemTemplate=ITEM_DATA[normalizeFeatureName(e.name)];
+    const built=buildEntry(section,e,itemTemplate);
+    const featureTemplate=MONSTER_FEATURE_DATA[normalizeFeatureName(e.name)];
+    const template=built.weapon?(itemTemplate||featureTemplate):featureTemplate;
+    const templatePack=itemTemplate&&built.weapon?'items':'monsterfeatures';
     const templateActivity=template&&built.activity
       ?Object.values(template.system?.activities||{}).find(activity=>activity.type===built.activity.type)
       :null;
@@ -438,7 +451,7 @@ export function toFoundry(c,edition) {
       system.type=structuredClone(template.system?.type||system.type);
       system.properties=structuredClone(template.system?.properties||system.properties||[]);
       system.identifier=template.system?.identifier||system.identifier;
-      system.equipped=template.system?.equipped??system.equipped;
+      system.equipped=true;
       system.proficient=template.system?.proficient??system.proficient;
     }
     system.description=description;
@@ -449,11 +462,59 @@ export function toFoundry(c,edition) {
     const itemId=id();
     const effects=(template?.effects||[]).map(effect=>{const copy=structuredClone(effect);copy._id=id();delete copy._key;return copy;});
     const flags={...(template?.flags||{}),'foundry-character-converter':{...(template?.flags?.['foundry-character-converter']||{}),section}};
-    const stats={...(template?._stats||{}),compendiumSource:template?('Compendium.dnd5e.monsterfeatures.Item.'+template._id):null,duplicateSource:null,exportSource:null};
+    const sourceId=template?('Compendium.dnd5e.'+templatePack+'.Item.'+template._id):null;
+    const stats={...(template?._stats||{}),compendiumSource:sourceId,duplicateSource:null,exportSource:null};
     if(template)flags.core={...(flags.core||{}),sourceId:stats.compendiumSource};
     return {_id:itemId,name:e.name||'Feature',type:itemType,img:template?.img||'icons/svg/item-bag.svg',
       flags,system,effects,folder:null,sort:0,...(template?{_stats:stats}:{})};
   }));
+  const embeddedNames=new Set(items.map(item=>normalizeFeatureName(item.name)));
+  const addOfficialItem=(template,equipped=false)=>{
+    const copy=structuredClone(template),sourceId='Compendium.dnd5e.items.Item.'+template._id;
+    copy._id=id();
+    if(copy.system){
+      if('equipped' in copy.system)copy.system.equipped=equipped;
+      if('quantity' in copy.system)copy.system.quantity=1;
+    }
+    copy.flags={...(copy.flags||{}),core:{...(copy.flags?.core||{}),sourceId}};
+    copy._stats={...(copy._stats||{}),compendiumSource:sourceId,duplicateSource:null,exportSource:null};
+    delete copy._key;
+    delete copy.ownership;
+    copy.folder=null;
+    copy.sort=0;
+    return copy;
+  };
+  const armorNames=String(c.armor||'').split(/[,;]/).map(name=>name.trim()).filter(Boolean);
+  const armorItems=[];
+  for(const name of armorNames){
+    const template=ITEM_DATA[normalizeFeatureName(name)];
+    if(template?.type!=='equipment'||!['light','medium','heavy','shield'].includes(template.system?.type?.value))continue;
+    const key=normalizeFeatureName(template.name);
+    if(embeddedNames.has(key))continue;
+    const item=addOfficialItem(template,true);
+    items.push(item);
+    armorItems.push(item);
+    embeddedNames.add(key);
+  }
+  const unmatchedGear=[];
+  for(const name of String(c.gear||'').split(/[,;]/).map(name=>name.trim()).filter(Boolean)){
+    const key=normalizeFeatureName(name),template=ITEM_DATA[key];
+    if(embeddedNames.has(key))continue;
+    if(template){
+      items.push(addOfficialItem(template,template.type==='weapon'));
+      embeddedNames.add(key);
+    }else unmatchedGear.push(name);
+  }
+  const acBonusMatch=Object.values(SECTIONS).flatMap(section=>c[section]||[])
+    .map(entry=>entry.text||'')
+    .map(text=>text.match(/\\bAC\\b[^.]*\\bincludes its (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) bonus\\b/i))
+    .find(Boolean);
+  const acBonusAbility=acBonusMatch?.[1]?.slice(0,3).toLowerCase();
+  const acConfig=armorItems.length
+    ?acBonusAbility
+      ?{flat:c.ac,calc:'custom',formula:`@attributes.ac.armor + @attributes.ac.dex + @attributes.ac.shield + @abilities.${acBonusAbility}.mod`}
+      :{flat:c.ac,calc:'default'}
+    :{flat:c.ac,calc:'natural'};
   const spellcastingEntry=Object.keys(SECTIONS).flatMap(section=>(c[section]||[]).map(entry=>({section,entry})))
     .find(({entry})=>/spellcasting/i.test(entry.name||''));
   let spellAbility=c.spellcastingAbility||'int',casterLevel=0;
@@ -522,7 +583,7 @@ export function toFoundry(c,edition) {
     }
   }
   items.push(...spellItems);
-  const gearItems=String(c.gear||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean).map(name=>({_id:id(),name,type:'loot',img:'icons/svg/item-bag.svg',system:{description:{value:''}}}));
+  const gearItems=unmatchedGear.map(name=>({_id:id(),name,type:'loot',img:'icons/svg/item-bag.svg',system:{description:{value:''}}}));
   items.push(...gearItems);
   const senses=String(c.senses||'').match(/\b(blindsight|darkvision|tremorsense|truesight)\s+(\d+)\s*ft/gi)||[];
   const senseRanges={};
@@ -531,7 +592,7 @@ export function toFoundry(c,edition) {
   const init=String(c.initiative||'').trim().replace(/\s/g,'');
   return {name:c.name,type:'npc',img:'icons/svg/mystery-man.svg',flags:{'foundry-character-converter':{legendaryIntro:c.legendaryIntro||'',xpAward:true,unmatchedSpells:[...new Set(unmatchedSpells||[])]}},items,effects:[],system:{
     abilities:Object.fromEntries(AB.map(k=>[k,{value:c.abil[k],proficient:(k in saves)||(FULL[k].toLowerCase() in saves)?1:0}])),
-    attributes:{spellcasting:spellAbility,spell:{level:casterLevel},ac:{flat:c.ac,calc:'natural'},hp:{value:c.hp,max:c.hp,formula:c.hd},movement:{...speeds(c.speed),units:'ft'},senses:{ranges:senseRanges,special,units:'ft'},init:init?{ability:'dex',roll:{bonus:init}}:undefined},
+    attributes:{spellcasting:spellAbility,spell:{level:casterLevel},ac:acConfig,hp:{value:c.hp,max:c.hp,formula:c.hd},movement:{...speeds(c.speed),units:'ft'},senses:{ranges:senseRanges,special,units:'ft'},init:init?{ability:'dex',roll:{bonus:init}}:undefined},
     details:{alignment:c.alignment,cr:crNum(c.cr),type:{value:c.type.toLowerCase()},biography:{value:'<p>'+esc(c.notes)+'</p><p>XP Award: [[/award '+xp(c.cr)+'xp]]</p>'}},
     skills:Object.fromEntries(Object.entries(SKILLS).filter(([,[n]])=>Object.prototype.hasOwnProperty.call(sk,n.toLowerCase())).map(([k,[name,ability]])=>{
       const target=Number(sk[name.toLowerCase()].replace(/\s/g,'')),base=mod(c.abil[ability]),prof=pb(c.cr),rank=Math.abs(target-base)>=2*prof?2:1,extra=target-base-prof*rank;
