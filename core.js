@@ -296,7 +296,7 @@ export function toFoundry(c,edition) {
     const m=text.match(/\b(Melee(?:\s+or\s+Ranged)?|Ranged(?:\s+or\s+Melee)?)\s+(?:(Weapon|Spell)\s+)?Attack(?:\s+Roll)?:\s*([+-]\s*\d+)\s*(?:to hit)?/i);
     if(!m)return null;
     const rest=text.slice(m.index+m[0].length);
-    const reach=rest.match(/\breach\s+([\d.]+)\s*(?:ft\.?|self)\b?/i);
+    const reach=rest.match(/\breach\s+([\d.]+)\s*(?:ft\.?|self)/i);
     const range=rest.match(/\brange\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\s*(?:ft\.?)?/i);
     const count=rest.match(/,\s*(one|\d+)\s+(?:target|creature)s?\b/i);
     const mode=/both|or/.test(m[1].toLowerCase())?'both':/^ranged/i.test(m[1])?'ranged':'melee';
