@@ -328,7 +328,7 @@ export function toFoundry(c,edition) {
       if(!m)return {types:[baseDamage.type],number:0,denomination:0,bonus:'',scaling:{mode:'',number:1},custom:{enabled:true,formula:baseDamage.formula},modifiers:[]};
       const rawBonus=m[4]?Number(m[4])*(m[3]==='-'?-1:1):0;
       const delta=rawBonus-modifier;
-      const bonus=m[4]?(delta===0?'@mod':'@mod '+(delta>0?'+':'-')+' '+Math.abs(delta)):'';
+      const bonus=m[4]?(delta===0?'@mod':modifier===0?String(rawBonus):'@mod '+(delta>0?'+':'-')+' '+Math.abs(delta)) :'';
       return {types:[baseDamage.type],number:Number(m[1]),denomination:Number(m[2]),bonus,scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
     })():{types:[],number:0,denomination:0,bonus:'',scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
     const replaceDamages=()=>{
