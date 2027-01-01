@@ -68,13 +68,21 @@ test("Foundry export uses short activity enrichers and creates spellcasting item
   assert.equal(greatswordActivity.attack.flat, false);
   assert.equal(greatswordActivity.attack.bonus, "0");
   assert.equal(greatswordActivity.range.value, 5);
-  assert.equal(greatswordActivity.damage.parts[0].custom.formula, "2d6 + 4");
+  assert.equal(greatsword.type, "weapon");
+  assert.equal(greatsword.system.damage.base.number, 2);
+  assert.equal(greatsword.system.damage.base.denomination, 6);
+  assert.equal(greatsword.system.damage.base.bonus, "@mod");
+  assert.equal(greatswordActivity.damage.includeBase, true);
 
   const longbowActivity = Object.values(longbow.system.activities)[0];
   assert.equal(longbowActivity.attack.flat, false);
   assert.equal(longbowActivity.range.value, 150);
   assert.equal(longbowActivity.range.long, 600);
-  assert.equal(longbowActivity.damage.parts[0].custom.formula, "1d8 + 1");
+  assert.equal(longbow.type, "weapon");
+  assert.equal(longbow.system.damage.base.number, 1);
+  assert.equal(longbow.system.damage.base.denomination, 8);
+  assert.equal(longbow.system.damage.base.bonus, "@mod");
+  assert.equal(longbowActivity.damage.includeBase, true);
 
   const useActivity = Object.values(multiattack.system.activities)[0];
   assert.equal(useActivity.type, "utility");
