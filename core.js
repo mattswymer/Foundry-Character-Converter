@@ -471,6 +471,31 @@ export function toFoundry(c,edition) {
     else if(template)system.uses={max:'',spent:0,recovery:[]};
     const itemId=id();
     const effects=(template?.effects||[]).map(effect=>{const copy=structuredClone(effect);copy._id=id();delete copy._key;return copy;});
+    // AC bonuses described by a trait belong to that trait as a transferable
+    // Active Effect, not in the actor's AC formula.
+    const acBonusMatch=String(e.text||'').match(/\\bAC\\b[^.]*\\b(?:includes|include|adds?) (?:its |the )?(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) (?:bonus|modifier)\\b/i);
+    if(acBonusMatch){
+      const ability=acBonusMatch[1].slice(0,3).toLowerCase();
+      effects.push({
+        _id:id(),
+        name:e.name||'AC Bonus',
+        img:template?.img||'icons/svg/item-bag.svg',
+        type:'base',
+        system:{changes:[{
+          key:'system.attributes.ac.bonus',
+          mode:2,
+          value:`@abilities.${ability}.mod`,
+          priority:null
+        }]},
+        disabled:false,
+        duration:{},
+        description:'',
+        tint:'#ffffff',
+        transfer:true,
+        statuses:[],
+        flags:{}
+      });
+    }
     const flags={...(template?.flags||{}),'foundry-character-converter':{...(template?.flags?.['foundry-character-converter']||{}),section}};
     const sourceId=template?('Compendium.dnd5e.'+templatePack+'.Item.'+template._id):null;
     const stats={...(template?._stats||{}),compendiumSource:sourceId,duplicateSource:null,exportSource:null};
@@ -516,12 +541,10 @@ export function toFoundry(c,edition) {
       embeddedNames.add(key);
     }else unmatchedGear.push(name);
   }
-  const acBonusMatch=JSON.stringify(c).match(/\bAC\b[^.]*\b(?:includes|include|adds?) (?:its |the )?(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) (?:bonus|modifier)\b/i);
-  const acBonusAbility=acBonusMatch?.[1]?.slice(0,3).toLowerCase();
+  // Keep the actor's AC calculation native. Trait-specific bonuses are
+  // applied by transferable Active Effects on their corresponding feature items.
   const acConfig=armorItems.length
-    ?acBonusAbility
-      ?{flat:c.ac,calc:'custom',formula:`@attributes.ac.armor + @attributes.ac.dex + @attributes.ac.shield + @abilities.${acBonusAbility}.mod`}
-      :{flat:c.ac,calc:'default'}
+    ?{flat:c.ac,calc:'default'}
     :{flat:c.ac,calc:'natural'};
   const spellcastingEntry=Object.keys(SECTIONS).flatMap(section=>(c[section]||[]).map(entry=>({section,entry})))
     .find(({entry})=>/spellcasting/i.test(entry.name||''));
