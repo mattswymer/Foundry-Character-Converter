@@ -327,7 +327,9 @@ export function toFoundry(c,edition) {
       const ability=attack.mode==='ranged'?'dex':'str',modifier=mod(c.abil[ability]);
       if(!m)return {types:[baseDamage.type],number:0,denomination:0,bonus:'',scaling:{mode:'',number:1},custom:{enabled:true,formula:baseDamage.formula},modifiers:[]};
       const rawBonus=m[4]?Number(m[4])*(m[3]==='-'?-1:1):0;
-      return {types:[baseDamage.type],number:Number(m[1]),denomination:Number(m[2]),bonus:m[4]?(rawBonus===modifier?'@mod':String(rawBonus)):'',scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
+      const delta=rawBonus-modifier;
+      const bonus=m[4]?(delta===0?'@mod':'@mod '+(delta>0?'+':'-')+' '+Math.abs(delta)):'';
+      return {types:[baseDamage.type],number:Number(m[1]),denomination:Number(m[2]),bonus,scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
     })():{types:[],number:0,denomination:0,bonus:'',scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
     const replaceDamages=()=>{
       if(!damage)return;
@@ -343,15 +345,16 @@ export function toFoundry(c,edition) {
       const range={units:'ft'};
       if(attack.reach!=null){range.value=attack.reach;systemRange.reach=attack.reach;}
       if(attack.range!=null){range.value=attack.range;systemRange.value=attack.range;if(attack.longRange!=null)systemRange.long=attack.longRange;}
+      const attackAbility=e.attackMeta?.ability||(attack.mode==='ranged'?'dex':'str');
+      const abilityForMath=attackAbility==='spellcasting'?(c.spellcastingAbility||'int'):attackAbility;
+      const expectedBonus=mod(c.abil[abilityForMath])+pb(c.cr),flatAttack=attack.bonus!==expectedBonus;
       activity={_id:activityId,type:'attack',activation:{type:activation(section),value:1},
-        attack:{flat:!e.attackMeta&&attack.bonus!==(mod(c.abil[attack.mode==='ranged'?'dex':'str'])+pb(c.cr)),
-          bonus:e.attackMeta?String(Math.max(0,e.attackMeta.rank-1)*pb(c.cr)+Number(e.attackMeta.extra||0)):
-            (attack.bonus===(mod(c.abil[attack.mode==='ranged'?'dex':'str'])+pb(c.cr))?'':String(attack.bonus)),
-          ability:e.attackMeta?.ability||(attack.mode==='ranged'?'dex':'str'),type:{value:attack.mode==='both'?'melee':attack.mode,classification:attack.classification}},
+        attack:{flat:flatAttack,bonus:flatAttack?String(attack.bonus):'',
+          ability:weaponAttack?'':attackAbility,
+          type:weaponAttack?{value:'',classification:''}:{value:attack.mode==='both'?'melee':attack.mode,classification:attack.classification}},
         range:weaponAttack?{units:'ft'}:{...range,long:attack.longRange??null},
         target:{affects:{count:String(attack.count),type:'creature'}},
         damage:{includeBase:weaponAttack,parts}};
-      if(attack.mode==='both')activity.attack.type.value='melee';
       const end=damages.length?damages[damages.length-1].end:findHeaderEnd(e.text,attack);
       const markers=damages.length?'[[/attack extended]]. [[/damage extended]]':'[[/attack extended]]';
       description=e.text.slice(0,attack.start)+markers+e.text.slice(end);
