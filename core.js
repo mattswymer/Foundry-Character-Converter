@@ -434,6 +434,13 @@ export function toFoundry(c,edition) {
     const itemType=built.weapon?'weapon':template?.type==='weapon'?'weapon':'feat';
     let system=template?mergeData(template.system||{},generatedSystem):generatedSystem;
     if(template?.type==='weapon'&&!built.weapon)system=structuredClone(template.system||{});
+    if(template?.type==='weapon'&&built.weapon){
+      system.type=structuredClone(template.system?.type||system.type);
+      system.properties=structuredClone(template.system?.properties||system.properties||[]);
+      system.identifier=template.system?.identifier||system.identifier;
+      system.equipped=template.system?.equipped??system.equipped;
+      system.proficient=template.system?.proficient??system.proficient;
+    }
     system.description=description;
     system.activities=activities;
     const uses=featureUses(e.name);
