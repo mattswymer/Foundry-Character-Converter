@@ -81,7 +81,9 @@ GitHub Actions installs Playwright and Chromium, then runs the same tests on pus
 - `core.js` — creature data model and format conversion functions.
 - `spell-uuids.js` — generated mapping of official dnd5e spell names to compendium UUIDs.
 - `spell-data.js` — generated full official spell documents used as templates for embedded actor Items.
-- `monster-feature-data.js` — generated official dnd5e monster-feature documents used as optional templates for matching creature features.\n- `item-data.js` — generated official dnd5e weapon and armor/shield documents used as templates for matching equipment.
+- `monster-feature-data.js` — generated official dnd5e monster-feature documents used as optional templates for matching creature features.
+- `item-data.js` — generated official dnd5e weapon and armor/shield documents used as templates for matching equipment.
 - `scripts/generate-spell-uuids.mjs` — refreshes the spell UUID mapping and complete spell document data from the official dnd5e 6.1.x source.
-- `scripts/generate-monster-feature-data.mjs` — refreshes complete monster-feature documents from the official dnd5e 6.1.x source.\n- `scripts/generate-item-data.mjs` — refreshes official weapon and armor/shield documents from the dnd5e 6.1.x Items source.
+- `scripts/generate-monster-feature-data.mjs` — refreshes complete monster-feature documents from the official dnd5e 6.1.x source.
+- `scripts/generate-item-data.mjs` — refreshes official weapon and armor/shield documents from the dnd5e 6.1.x Items source.
 - `enrichers.js` — Foundry enricher and roll-data resolution, separated from the conversion code for easier maintenance.
