@@ -113,8 +113,22 @@ test("Foundry export uses official weapon and armor items, versatile damage, and
   assert.equal(scaleMail.system.armor.value, 14);
   assert.equal(scaleMail.system.armor.dex, 2);
   assert.equal(scaleMail.system.equipped, true);
-  assert.equal(actor.system.attributes.ac.calc, "custom");
-  assert.equal(actor.system.attributes.ac.formula, "@attributes.ac.armor + @attributes.ac.dex + @attributes.ac.shield + @abilities.cha.mod");
+  assert.equal(actor.system.attributes.ac.calc, "default");
+  assert.equal(actor.system.attributes.ac.flat, 19);
+  assert.equal(actor.system.attributes.ac.formula, undefined);
+
+  const fiendishBlessing = actor.items.find(entry => entry.name === "Fiendish Blessing");
+  assert.ok(fiendishBlessing);
+  assert.equal(fiendishBlessing.effects.length, 1);
+  const blessingEffect = fiendishBlessing.effects[0];
+  assert.equal(blessingEffect.name, "Fiendish Blessing");
+  assert.equal(blessingEffect.transfer, true);
+  assert.deepEqual(blessingEffect.system.changes, [{
+    key: "system.attributes.ac.bonus",
+    mode: 2,
+    value: "@abilities.cha.mod",
+    priority: null
+  }]);
 });
 
 test("Foundry export uses official monster-feature templates without replacing statblock descriptions", () => {
