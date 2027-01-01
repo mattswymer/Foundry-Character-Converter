@@ -96,6 +96,12 @@ test("Foundry export uses short activity enrichers and creates spellcasting item
   assert.equal(spells.length, 9);
   const command = spells.find(entry => entry.name === "command");
   assert.match(command.flags.core.sourceId, /^Compendium\.dnd5e\.spells\.Item\.[A-Za-z0-9]+$/);
+  assert.ok(command.system.description.value.length > 0);
+  assert.ok(Object.keys(command.system.activities).length > 0);
+  assert.equal(command.system.school, "enc");
+  assert.equal(command.system.preparation.mode, "prepared");
+  assert.notEqual(command.img, "icons/svg/book.svg");
+  assert.equal(command._stats.compendiumSource, command.flags.core.sourceId);
   assert.ok(command.flags.core.sourceId.startsWith("Compendium.dnd5e.spells.Item."));
   assert.equal(command.system.level, 1);
   assert.equal(command.system.ability, "cha");
@@ -134,10 +140,17 @@ test("Foundry export creates innate spells with frequency and correct spellcasti
 
   assert.equal(actor.system.attributes.spellcasting, "cha");
   assert.equal(spells.length, 7);
-  assert.ok(spells.every(spell => spell.system.method === "innate"));
-  assert.ok(spells.every(spell => spell.system.level === 0));
+  assert.ok(spells.every(spell => spell.system.preparation.mode === "innate"));
   const detectMagic = spells.find(spell => spell.name === "detect magic");
   assert.match(detectMagic.flags.core.sourceId, /^Compendium\.dnd5e\.spells\.Item\.[A-Za-z0-9]+$/);
+  assert.equal(detectMagic.flags.core.sourceId, "Compendium.dnd5e.spells.Item.ghXTfe7sgCbgf1Q8");
+  assert.equal(detectMagic.system.level, 1);
+  assert.equal(detectMagic.system.school, "div");
+  assert.match(detectMagic.system.description.value, /sense the presence of magic/);
+  assert.ok(Object.keys(detectMagic.system.activities).length > 0);
+  assert.notEqual(detectMagic.img, "icons/svg/book.svg");
+  assert.equal(detectMagic._stats.compendiumSource, detectMagic.flags.core.sourceId);
+  assert.ok(detectMagic._id && detectMagic._id !== "ghXTfe7sgCbgf1Q8");
   assert.ok(detectMagic.flags.core.sourceId.startsWith("Compendium.dnd5e.spells.Item."));
   assert.deepEqual(innate.system.activities, {});
   assert.deepEqual(spells.find(spell => spell.name === "dream").system.uses, {
