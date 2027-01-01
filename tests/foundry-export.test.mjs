@@ -137,7 +137,7 @@ test("Foundry export creates innate spells with frequency and correct spellcasti
     max: "1", recovery: [{ period: "day" }], spent: 0
   });
   assert.equal(spells.find(spell => spell.name === "detect magic").system.uses.max, "");
-  assert.match(innate.system.description.value, /\\[\\[\\/spellcasting\\]\\]/);
+  assert.ok(innate.system.description.value.includes("[[/spellcasting]]"));
   const rendered = resolveEnrichers(innate.system.description.value, actor, innate);
   assert.match(rendered, /can innately cast the following spells/);
   assert.match(rendered, /spell save DC 15/);
