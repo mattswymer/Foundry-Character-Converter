@@ -483,9 +483,9 @@ export function toFoundry(c,edition) {
         type:'base',
         system:{changes:[{
           key:'system.attributes.ac.bonus',
-          mode:2,
           value:`@abilities.${ability}.mod`,
-          priority:null
+          priority:null,
+          type:'add'
         }]},
         disabled:false,
         duration:{},
