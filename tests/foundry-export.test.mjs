@@ -91,6 +91,7 @@ test("Foundry export uses official monster-feature templates without replacing s
 
   const bite = item("Bite");
   assert.equal(bite.type, "weapon");
+  assert.equal(bite.system.type.value, "natural");
   assert.equal(bite.img, "icons/creatures/abilities/mouth-teeth-long-red.webp");
   assert.equal(bite.flags.core.sourceId, "Compendium.dnd5e.monsterfeatures.Item.WdpSeGqhZpptz37y");
   assert.equal(Object.values(bite.system.activities)[0].type, "attack");
