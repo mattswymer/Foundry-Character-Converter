@@ -8,19 +8,19 @@ const ABILITIES = {
 };
 
 const BONUS_RULES = [
-  { key: "system.attributes.ac.bonus", pattern: /(?:has|gains|receives)\\s+(?:a\\s+)?\\+?(\\d+)\\s+bonus\\s+to\\s+AC\\b/i },
-  { key: "system.bonuses.abilities.save", pattern: /(?:has|gains|receives)\\s+(?:a\\s+)?\\+?(\\d+)\\s+bonus\\s+to\\s+saving\\s+throws?\\b/i },
-  { key: "system.bonuses.abilities.check", pattern: /(?:has|gains|receives)\\s+(?:a\\s+)?\\+?(\\d+)\\s+bonus\\s+to\\s+ability\\s+checks?\\b/i },
-  { key: "system.bonuses.mwak.attack", pattern: /(?:has|gains|receives)\\s+(?:a\\s+)?\\+?(\\d+)\\s+bonus\\s+to\\s+melee\\s+(?:weapon\\s+)?attack\\s+rolls?\\b/i },
-  { key: "system.bonuses.rwak.attack", pattern: /(?:has|gains|receives)\\s+(?:a\\s+)?\\+?(\\d+)\\s+bonus\\s+to\\s+ranged\\s+(?:weapon\\s+)?attack\\s+rolls?\\b/i },
-  { key: "system.bonuses.msak.attack", pattern: /(?:has|gains|receives)\\s+(?:a\\s+)?\\+?(\\d+)\\s+bonus\\s+to\\s+melee\\s+spell\\s+attack\\s+rolls?\\b/i },
-  { key: "system.bonuses.rsak.attack", pattern: /(?:has|gains|receives)\\s+(?:a\\s+)?\\+?(\\d+)\\s+bonus\\s+to\\s+ranged\\s+spell\\s+attack\\s+rolls?\\b/i }
+  { key: "system.attributes.ac.bonus", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+AC\b/i },
+  { key: "system.bonuses.abilities.save", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+saving\s+throws?\b/i },
+  { key: "system.bonuses.abilities.check", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+ability\s+checks?\b/i },
+  { key: "system.bonuses.mwak.attack", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+melee\s+(?:weapon\s+)?attack\s+rolls?\b/i },
+  { key: "system.bonuses.rwak.attack", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+ranged\s+(?:weapon\s+)?attack\s+rolls?\b/i },
+  { key: "system.bonuses.msak.attack", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+melee\s+spell\s+attack\s+rolls?\b/i },
+  { key: "system.bonuses.rsak.attack", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+ranged\s+spell\s+attack\s+rolls?\b/i }
 ];
 
-const CONDITIONAL = /\\b(?:while|when|whenever|if|unless|until|against|within|outside|during|per|for each)\\b/i;
+const CONDITIONAL = /\b(?:while|when|whenever|if|unless|until|against|within|outside|during|per|for each)\b/i;
 
 function splitSentences(text) {
-  return String(text || "").replace(/<[^>]*>/g, " ").split(/(?<=[.!?])\\s+/).map(value => value.trim()).filter(Boolean);
+  return String(text || "").replace(/<[^>]*>/g, " ").split(/(?<=[.!?])\s+/).map(value => value.trim()).filter(Boolean);
 }
 
 function cloneEffects(template, id) {
@@ -48,7 +48,7 @@ export function buildFeatureEffects(entry, template, id) {
   for (const sentence of splitSentences(entry?.text)) {
     if (CONDITIONAL.test(sentence)) continue;
 
-    const abilityMatch = sentence.match(/\\bAC\\b[^.]*\\b(?:includes|include|adds?)\\s+(?:its\\s+|the\\s+)?(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)(?:\\s+ability)?\\s+(?:bonus|modifier)\\b/i);
+    const abilityMatch = sentence.match(/\bAC\b[^.]*\b(?:includes|include|adds?)\s+(?:its\s+|the\s+)?(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)(?:\s+ability)?\s+(?:bonus|modifier)\b/i);
     if (abilityMatch) {
       addChange("system.attributes.ac.bonus", `@abilities.${ABILITIES[abilityMatch[1].toLowerCase()]}.mod`);
     }
