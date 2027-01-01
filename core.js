@@ -323,7 +323,7 @@ export function toFoundry(c,edition) {
     const baseDamage=weaponAttack?damages[0]:null;
     const parts=(weaponAttack?damages.slice(1):damages).map(d=>damagePart(d.formula,d.type));
     const weaponBase=baseDamage?(()=>{
-      const m=baseDamage.formula.match(/^(\\d+)d(\\d+)(?:\\s*([+-])\\s*(\\d+))?$/i);
+      const m=baseDamage.formula.match(/^(\d+)d(\d+)(?:\s*([+-])\s*(\d+))?$/i);
       const ability=attack.mode==='ranged'?'dex':'str',modifier=mod(c.abil[ability]);
       if(!m)return {types:[baseDamage.type],number:0,denomination:0,bonus:'',scaling:{mode:'',number:1},custom:{enabled:true,formula:baseDamage.formula},modifiers:[]};
       const rawBonus=m[4]?Number(m[4])*(m[3]==='-'?-1:1):0;
@@ -348,7 +348,7 @@ export function toFoundry(c,edition) {
           bonus:e.attackMeta?String(Math.max(0,e.attackMeta.rank-1)*pb(c.cr)+Number(e.attackMeta.extra||0)):
             (attack.bonus===(mod(c.abil[attack.mode==='ranged'?'dex':'str'])+pb(c.cr))?'':String(attack.bonus)),
           ability:e.attackMeta?.ability||(attack.mode==='ranged'?'dex':'str'),type:{value:attack.mode==='both'?'melee':attack.mode,classification:attack.classification}},
-        range:weaponAttack?{units:'self'}:{...range,long:attack.longRange??null},
+        range:weaponAttack?{units:'ft',value:attack.range??attack.reach??null,long:attack.longRange??null}:{...range,long:attack.longRange??null},
         target:{affects:{count:String(attack.count),type:'creature'}},
         damage:{includeBase:weaponAttack,parts}};
       if(attack.mode==='both')activity.attack.type.value='melee';
