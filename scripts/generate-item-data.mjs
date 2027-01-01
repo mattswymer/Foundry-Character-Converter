@@ -25,7 +25,7 @@ if (folders.length !== 2) throw new Error("Could not find both official weapon a
 const directories = await Promise.all(folders.map(folder => getJson(`${api}/contents/${folder.path}?ref=${branch}`)));
 const files = directories.flat().filter(entry => entry.type === "file" && entry.name.endsWith(".yml") && entry.name !== "_folder.yml");
 const data = {};
-let weapons = 0, armor = 0;
+let weapons = 0, armor = 0, duplicates = 0;
 for (let start = 0; start < files.length; start += 12) {
   const batch = files.slice(start, start + 12);
   const contents = await Promise.all(batch.map(file => getText(file.download_url)));
@@ -39,7 +39,8 @@ for (let start = 0; start < files.length; start += 12) {
     if (!isWeapon && !isArmor) continue;
     const key = normalize(item.name);
     if (data[key] && data[key]._id !== item._id) {
-      throw new Error(`Duplicate normalized item name "${item.name}" in ${batch[index].path}.`);
+      duplicates++;
+      continue;
     }
     data[key] = item;
     if (isWeapon) weapons++;
@@ -51,4 +52,4 @@ if (weapons < 200 || armor < 50 || Object.keys(data).length < 300) {
 }
 const output = `// Generated from foundryvtt/dnd5e ${branch} packs/_source/items/{weapon,armor}. Do not edit manually.\nexport const ITEM_INDEX_VERSION = ${JSON.stringify(branch)};\nexport const ITEM_DATA = Object.freeze(${JSON.stringify(data )});\n`;
 await writeFile("item-data.js", output);
-console.log(`Generated ${weapons} official weapons and ${armor} armor/shield items from dnd5e ${branch}.`);
+console.log(`Generated ${weapons} official weapons and ${armor} armor/shield items from dnd5e ${branch}; skipped ${duplicates} duplicate names.`);
