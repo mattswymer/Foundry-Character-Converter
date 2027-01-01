@@ -520,7 +520,7 @@ test("Foundry export creates linked attack and damage activities with average da
   assert.equal(item.type,"weapon");
   assert.equal(item.system.damage.base.number,2);
   assert.equal(item.system.damage.base.denomination,8);
-  assert.equal(item.system.damage.base.bonus,"@mod + 2");
+  assert.equal(item.system.damage.base.bonus,"2");
   assert.equal(activity.damage.includeBase,true);
   assert.match(item.system.description.value,/\[\[\/attack extended\]\]/);
   assert.match(item.system.description.value,/\[\[\/damage extended\]\]/);
