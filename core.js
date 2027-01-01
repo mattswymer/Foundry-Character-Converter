@@ -138,7 +138,7 @@ export function fromText(raw) {
   for(const i of metaIndices){
     let j=i+1;
     const fieldKey=labelAt(i)?.[0];
-    while(j<lines.length&&!labelAt(j)&&!isSection(lines[j])&&!descriptorRe.test(lines[j])&&!/^(?:STR|DEX|CON|INT|WIS|CHA)\s+\d{1,2}\b/i.test(lines[j])&&!/^[A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a|from|with|in|into|for))*(?: \([^)]*\))?\./.test(lines[j])){
+    while(j<lines.length&&!labelAt(j)&&!isSection(lines[j])&&!descriptorRe.test(lines[j])&&!/^(?:STR|DEX|CON|INT|WIS|CHA)(?:\s+\d{1,2}\b)?$/i.test(lines[j])&&!/^\d{1,2}\s*\(\s*[+\-−–]\d+\s*\)$/.test(lines[j])&&!/^[A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a|from|with|in|into|for))*(?: \([^)]*\))?\./.test(lines[j])){
       if(fieldKey==='cr'&&!/^(?:proficiency bonus|pb\b|\d+\s*xp\b)/i.test(lines[j]))break;
       j++;
     }
@@ -166,7 +166,7 @@ export function fromText(raw) {
   const entryPattern=/^([A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a|from|with|in|into|for|on|at|by))*(?: \([^)]*\))?)\.(?: +(.*))?$/;
   let sec='traits',cur=null,description=false,intro=[];
   for(const l of lines.slice(lastMeta+1)){
-    if(/^(?:STR|DEX|CON|INT|WIS|CHA)\s+\d{1,2}\b/i.test(l))continue;
+    if(/^(?:STR|DEX|CON|INT|WIS|CHA)(?:\s+\d{1,2}\b)?$/i.test(l)||/^\d{1,2}\s*\(\s*[+\-−–]\d+\s*\)$/.test(l)||/^Proficiency Bonus\b/i.test(l))continue;
     if(/^description$/i.test(l)){sec='notes';cur=null;description=true;continue;}
     const heading=Object.entries(SECTIONS).find(([,name])=>name.toLowerCase()===l.toLowerCase());
     if(heading){sec=heading[0];cur=null;description=false;continue;}
@@ -325,7 +325,7 @@ export function toFoundry(c,edition) {
       // Replace from right to left so source offsets remain valid.
       for(const d of [...damages].reverse())description=description.slice(0,d.start)+' '+description.slice(d.end);
       description=description.replace(/\s{2,}/g,' ').replace(/\s+([.,;])/g,'$1');
-      const marker='[[/damage activity='+activityId+' format=extended'+ruleOpt+']]';
+      const marker='[[/damage extended]]';
       const hit=description.match(/\b(?:Hit|Failure|Success|Effect):/i);
       if(hit){const at=hit.index+hit[0].length;description=description.slice(0,at)+' '+marker+description.slice(at);}
       else description=description.trim()+' '+marker;
@@ -335,33 +335,37 @@ export function toFoundry(c,edition) {
       if(attack.reach!=null){range.value=attack.reach;systemRange.reach=attack.reach;}
       if(attack.range!=null){range.value=attack.range;systemRange.value=attack.range;if(attack.longRange!=null)systemRange.long=attack.longRange;}
       activity={_id:activityId,type:'attack',activation:{type:activation(section),value:1},
-        attack:{flat:!e.attackMeta,bonus:String(e.attackMeta?Math.max(0,e.attackMeta.rank-1)*pb(c.cr)+Number(e.attackMeta.extra||0):attack.bonus),
-          ability:e.attackMeta?.ability||(attack.mode==='ranged'?'dex':'str'),type:{value:attack.mode==='both'?'melee':' '+attack.mode,classification:attack.classification}},
-        range,target:{affects:{count:String(attack.count),type:'creature'}},
+        attack:{flat:!e.attackMeta&&attack.bonus!==(mod(c.abil[attack.mode==='ranged'?'dex':'str'])+pb(c.cr)),
+          bonus:e.attackMeta?String(Math.max(0,e.attackMeta.rank-1)*pb(c.cr)+Number(e.attackMeta.extra||0)):
+            (attack.bonus===(mod(c.abil[attack.mode==='ranged'?'dex':'str'])+pb(c.cr))?'':String(attack.bonus)),
+          ability:e.attackMeta?.ability||(attack.mode==='ranged'?'dex':'str'),type:{value:attack.mode==='both'?'melee':attack.mode,classification:attack.classification}},
+        range:{...range,long:attack.longRange??null},target:{affects:{count:String(attack.count),type:'creature'}},
         damage:{includeBase:false,parts}};
       if(attack.mode==='both')activity.attack.type.value='melee';
-      replaceDamages();
-      const end=findHeaderEnd(e.text,attack);
-      description=description.slice(0,attack.start)+'[[/attack activity='+activityId+' format=extended'+ruleOpt+']]'+description.slice(end);
-      description=description.replace(/\]\]\s*\./,']].');
+      const end=damages.length?damages[damages.length-1].end:findHeaderEnd(e.text,attack);
+      const markers=damages.length?'[[/attack extended]]. [[/damage extended]]':'[[/attack extended]]';
+      description=e.text.slice(0,attack.start)+markers+e.text.slice(end);
     }else if(save){
       const ability=save[2].slice(0,3).toLowerCase();
       activity={_id:activityId,type:'save',activation:{type:activation(section),value:1},
         save:{ability:[ability],dc:{formula:String(save[1])}},target:{affects:{count:'1',type:'creature'}}};
       if(damage){activity.damage={onSave:'half',parts};replaceDamages();}
-      description=description.replace(save[0],'[[/save activity='+activityId+' format=long'+ruleOpt+']]');
+      description=description.replace(save[0],'[[/save format=long]]');
     }else if(check){
       const ability=check[2].slice(0,3).toLowerCase();
       const skill=check[3]?[Object.entries(SKILLS).find(([,entry])=>entry[0].toLowerCase()===check[3].toLowerCase())?.[0]||check[3].toLowerCase()]:[];
       activity={_id:activityId,type:'check',activation:{type:activation(section),value:1},
         check:{ability,associated:skill,dc:{formula:String(check[1])}}};
       if(damage){activity.damage={includeBase:false,parts};replaceDamages();}
-      description=description.replace(check[0],'[[/check activity='+activityId+' format=long'+ruleOpt+']]');
+      description=description.replace(check[0],'[[/check format=long]]');
     }else if(heal){
       const formula=heal[2]||heal[1],activityFormula=String(formula).trim();
       activity={_id:activityId,type:'heal',activation:{type:activation(section),value:1},
         healing:damagePart(activityFormula,'healing'),target:{affects:{count:'1',type:'creature'}}};
-      description=description.replace(heal[0],heal[0]+' ([[/heal activity='+activityId+' format=short'+ruleOpt+']])');
+      description=description.replace(heal[0],'[[/heal extended]]');
+    }else if(/^multiattack$/i.test(e.name||'')){
+      activity={_id:activityId,type:'utility',activation:{type:activation(section),value:1},
+        range:{units:'self'},target:{affects:{choice:false}},roll:{prompt:false,visible:false}};
     }else if(damage){
       activity={_id:activityId,type:'damage',activation:{type:activation(section),value:1},
         damage:{includeBase:false,parts}};
@@ -379,6 +383,40 @@ export function toFoundry(c,edition) {
       system:{type:{value:'monster'},range:built.systemRange,
         description:{value:enrichDescriptionText(built.description,c).split('\n').map(p=>'<p>'+esc(p)+'</p>').join('')},activities}};
   }));
+  const spellcastingEntry=Object.keys(SECTIONS).flatMap(section=>(c[section]||[]).map(entry=>({section,entry})))
+    .find(({entry})=>/^spellcasting$/i.test(entry.name||''));
+  let spellAbility=c.spellcastingAbility||'int',casterLevel=0;
+  const spellSlots={},spellItems=[];
+  if(spellcastingEntry){
+    const text=spellcastingEntry.entry.text||'';
+    const levelMatch=text.match(/\b(\d+)(?:st|nd|rd|th)-level spellcaster\b/i);
+    if(levelMatch)casterLevel=Number(levelMatch[1]);
+    const abilityMatch=text.match(/spellcasting ability is (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)/i);
+    if(abilityMatch)spellAbility=abilityMatch[1].slice(0,3).toLowerCase();
+    const slotRe=/(\d+)(?:st|nd|rd|th)\s+level\s*\((\d+)\s+slots?\)\s*:\s*([^\n]+)/gi;
+    for(const m of text.matchAll(slotRe)){
+      const level=Number(m[1]),count=Number(m[2]);
+      spellSlots['spell'+level]={value:count,override:null};
+      for(const rawName of m[3].split(',')){
+        const name=rawName.trim().replace(/\s*\([^)]*\)\s*$/,'');
+        if(!name)continue;
+        spellItems.push({_id:id(),name,type:'spell',img:'icons/svg/book.svg',
+          system:{level,school:'',ability:spellAbility,method:'spell',prepared:1,
+            uses:{max:'',recovery:[],spent:0},activities:{}}});
+      }
+    }
+    const feature=items.find(item=>item.name===spellcastingEntry.entry.name);
+    if(feature){
+      const castId=id();
+      feature.system.description.value='<p>[[/spellcasting]]</p>';
+      feature.system.activities={[castId]:{_id:castId,type:'cast',name:'',activation:{type:'',override:true,condition:''},
+        consumption:{scaling:{allowed:false},spellSlot:true,targets:[]},description:{value:'',chatFlavor:''},
+        duration:{units:'inst',expiry:null,concentration:false,override:false},range:{units:'self',override:false},
+        target:{template:{contiguous:false,stationary:false,units:'ft'},affects:{choice:false},override:false,prompt:true},
+        uses:{spent:0,recovery:[]},spell:{challenge:{override:false},properties:[],spellbook:true,uuid:null,ability:spellAbility}}};
+    }
+  }
+  items.push(...spellItems);
   const gearItems=String(c.gear||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean).map(name=>({_id:id(),name,type:'loot',img:'icons/svg/item-bag.svg',system:{description:{value:''}}}));
   items.push(...gearItems);
   const senses=String(c.senses||'').match(/\b(blindsight|darkvision|tremorsense|truesight)\s+(\d+)\s*ft/gi)||[];
@@ -388,11 +426,12 @@ export function toFoundry(c,edition) {
   const init=String(c.initiative||'').trim().replace(/\s/g,'');
   return {name:c.name,type:'npc',img:'icons/svg/mystery-man.svg',flags:{'foundry-character-converter':{legendaryIntro:c.legendaryIntro||'',xpAward:true}},items,effects:[],system:{
     abilities:Object.fromEntries(AB.map(k=>[k,{value:c.abil[k],proficient:(k in saves)||(FULL[k].toLowerCase() in saves)?1:0}])),
-    attributes:{spellcasting:c.spellcastingAbility||'int',ac:{flat:c.ac,calc:'natural'},hp:{value:c.hp,max:c.hp,formula:c.hd},movement:{...speeds(c.speed),units:'ft'},senses:{ranges:senseRanges,special,units:'ft'},init:init?{ability:'dex',roll:{bonus:init}}:undefined},
+    attributes:{spellcasting:spellAbility,spell:{level:casterLevel},ac:{flat:c.ac,calc:'natural'},hp:{value:c.hp,max:c.hp,formula:c.hd},movement:{...speeds(c.speed),units:'ft'},senses:{ranges:senseRanges,special,units:'ft'},init:init?{ability:'dex',roll:{bonus:init}}:undefined},
     details:{alignment:c.alignment,cr:crNum(c.cr),type:{value:c.type.toLowerCase()},biography:{value:'<p>'+esc(c.notes)+'</p><p>XP Award: [[/award '+xp(c.cr)+'xp]]</p>'}},
     skills:Object.fromEntries(Object.entries(SKILLS).filter(([,[n]])=>Object.prototype.hasOwnProperty.call(sk,n.toLowerCase())).map(([k,[name,ability]])=>{
       const target=Number(sk[name.toLowerCase()].replace(/\s/g,'')),base=mod(c.abil[ability]),prof=pb(c.cr),rank=Math.abs(target-base)>=2*prof?2:1,extra=target-base-prof*rank;
       return [k,{value:rank,bonuses:{check:extra}}];
     })),
+    spells:spellSlots,
     traits:{size:Object.keys(SIZES).find(k=>SIZES[k]===c.size),dv:t(c.vuln),dr:t(c.resist),di:t(c.immune),ci:t(c.cimmune),languages:t(c.languages)}}};
 }
