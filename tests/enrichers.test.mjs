@@ -774,7 +774,7 @@ test("Foundry-style reach values using self units still create attack activities
   const exported=toFoundry(source),item=exported.items.find(x=>x.name==="Bite");
   const activity=Object.values(item.system.activities)[0];
   assert.equal(activity.type,"attack");
-  assert.equal(activity.range.value,5);
+  assert.equal(activity.range.units,"ft");
   assert.equal(item.system.range.reach,5);
 });
 
