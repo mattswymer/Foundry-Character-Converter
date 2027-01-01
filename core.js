@@ -447,16 +447,11 @@ export function toFoundry(c,edition) {
     }
     const feature=items.find(item=>item.name===spellcastingEntry.entry.name);
     if(feature){
+      // Spellcasting describes the creature's casting rules. Individual spells
+      // are separate spell Items on the actor and are never activities here.
       feature.system.description.value='<p>[[/spellcasting]]</p>';
-      feature.system.activities=Object.fromEntries(spellItems.map(spell=>{
-        const castId=id(),spellUses=spell.system.uses||{max:'',recovery:[],spent:0};
-        return [castId,{_id:castId,type:'cast',name:spell.name,activation:{type:'',override:true,condition:''},
-          consumption:{scaling:{allowed:false},spellSlot:!innate,targets:[]},description:{value:'',chatFlavor:''},
-          duration:{units:'inst',expiry:null,concentration:false,override:false},range:{units:'self',override:false},
-          target:{template:{contiguous:false,stationary:false,units:'ft'},affects:{choice:false},override:false,prompt:true},
-          uses:{spent:0,max:spellUses.max||'',recovery:spellUses.recovery||[]},
-          spell:{challenge:{override:false},properties:[],spellbook:false,uuid:spell.flags?.core?.sourceId||null,level:spell.system.level,ability:spellAbility}}];
-      }));
+      feature.system.properties=[...new Set([...(feature.system.properties||[]),'trait'])];
+      feature.system.activities={};
     }
   }
   items.push(...spellItems);
