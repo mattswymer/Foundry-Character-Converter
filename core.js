@@ -1,5 +1,6 @@
 import { resolveEnrichers, spellcastingText, LANGUAGE_NAMES, ABILITY_NAMES } from './enrichers.js';
 import { SPELL_UUIDS } from './spell-uuids.js';
+import { SPELL_DATA } from './spell-data.js';
 export { resolveEnrichers };
 
 export const AB = ['str','dex','con','int','wis','cha'];
@@ -424,9 +425,28 @@ export function toFoundry(c,edition) {
         if(!name)continue;
         const sourceUuid=SPELL_UUIDS[normalizeSpellName(name)]||null;
         if(!sourceUuid)unmatchedSpells.push(name);
-        spellItems.push({_id:id(),name,type:'spell',img:'icons/svg/book.svg',
-          ...(sourceUuid?{flags:{core:{sourceId:sourceUuid}}}:{}),
-          system:{level,school:'',ability:spellAbility,method,prepared:1,uses:{...uses},activities:{}}});
+        const source=SPELL_DATA[normalizeSpellName(name)];
+        if(source){
+          const spell=structuredClone(source);
+          spell._id=id();
+          spell.folder=null;
+          delete spell._key;
+          spell.sort=0;
+          spell._stats={...(spell._stats||{}),compendiumSource:sourceUuid,duplicateSource:null,exportSource:null};
+          spell.flags={...(spell.flags||{}),core:{...(spell.flags?.core||{}),sourceId:sourceUuid}};
+          spell.system={...spell.system,ability:spellAbility,
+            preparation:{...(spell.system.preparation||{}),mode:method==='innate'?'innate':'prepared',prepared:true},
+            uses:{...(spell.system.uses||{}),...uses}};
+          spell.effects=(spell.effects||[]).map(effect=>{
+            const copy={...effect,_id:id()};
+            delete copy._key;
+            return copy;
+          });
+          spellItems.push(spell);
+        }else{
+          spellItems.push({_id:id(),name,type:'spell',img:'icons/svg/book.svg',
+            system:{level,ability:spellAbility,preparation:{mode:method==='innate'?'innate':'prepared',prepared:true},uses:{...uses},activities:{}}});
+        }
       }
     };
     if(innate){
