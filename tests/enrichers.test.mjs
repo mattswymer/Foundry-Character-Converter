@@ -518,11 +518,12 @@ test("Foundry export creates linked attack and damage activities with average da
   assert.equal(activity.attack.bonus,"5");
   assert.equal(activity.attack.flat,true);
   assert.equal(activity.damage.parts[0].custom.formula,"2d8 + 2");
-  assert.match(item.system.description.value,/\[\[\/attack activity=/);
-  assert.match(item.system.description.value,/\[\[\/damage activity=/);
+  assert.match(item.system.description.value,/\[\[\/attack extended\]\]/);
+  assert.match(item.system.description.value,/\[\[\/damage extended\]\]/);
   const modernExport=toFoundry(source,"24");
   const modernDescription=modernExport.items.find(x=>x.name==="Claw").system.description.value;
-  assert.match(modernDescription,/format=extended rules=2024/);
+  assert.match(modernDescription,/\[\[\/attack extended\]\]/);
+  assert.doesNotMatch(modernDescription,/rules=2024|activity=/);
   const restored=fromFoundry(exported);
   assert.match(restored.actions[0].text,/Melee Weapon Attack: \+5 to hit, reach 5 ft, one target/);
   assert.match(restored.actions[0].text,/Hit: 11 \(2d8 \+ 2\) piercing damage/);
@@ -537,8 +538,8 @@ test("Foundry export creates save activities and keeps damage linked", () => {
   assert.deepEqual(activity.save.ability,["dex"]);
   assert.equal(activity.save.dc.formula,"15");
   assert.equal(activity.damage.parts[0].custom.formula,"3d6");
-  assert.match(item.system.description.value,/\[\[\/save activity=/);
-  assert.match(item.system.description.value,/\[\[\/damage activity=/);
+  assert.match(item.system.description.value,/\[\[\/save format=long\]\]/);
+  assert.match(item.system.description.value,/\[\[\/damage extended\]\]/);
 });
 
 test("Foundry export preserves gear, initiative, and structured senses", () => {
@@ -706,7 +707,7 @@ test("Foundry export creates check and healing activities", () => {
   assert.equal(healActivity.healing.custom.formula,"2d6");
   assert.deepEqual(healActivity.healing.types,["healing"]);
   const restored=fromFoundry(exported);
-  assert.match(restored.actions.find(x=>x.name==="Mend").text,/regains 7 \(2d6\) hit points/);
+  assert.match(restored.actions.find(x=>x.name==="Mend").text,/Healing: 7 \(2d6\) healing/);
 });
 
 test("Foundry export creates a standalone damage activity when no attack roll is stated", () => {
@@ -716,7 +717,7 @@ test("Foundry export creates a standalone damage activity when no attack roll is
   const activity=Object.values(item.system.activities)[0];
   assert.equal(activity.type,"damage");
   assert.equal(activity.damage.parts[0].custom.formula,"2d6 + 1");
-  assert.match(item.system.description.value,/\[\[\/damage activity=/);
+  assert.match(item.system.description.value,/\[\[\/damage extended\]\]/);
 });
 
 test("Homebrewery backslash line continuations import without JSON parsing", () => {
