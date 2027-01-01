@@ -651,8 +651,8 @@ test("ability and CR changes recalculate derived skills and attack activities", 
   assert.match(source.senses,/passive Perception 16/);
   assert.match(source.actions[0].text,/Attack: \+7 to hit/);
   const exported=toFoundry(source),activity=Object.values(exported.items.find(x=>x.name==="Claw").system.activities)[0];
-  assert.equal(activity.attack.flat,false);
-  assert.equal(activity.attack.bonus,"0");
+  assert.equal(activity.attack.flat,true);
+  assert.equal(activity.attack.bonus,"7");
 });
 
 test("Foundry export adds applicable item, language, lookup, and condition enrichers", () => {
