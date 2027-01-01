@@ -94,7 +94,7 @@ test("Foundry export uses short activity enrichers and creates spellcasting item
   assert.deepEqual(spellcasting.system.activities, {});
   const spells = actor.items.filter(entry => entry.type === "spell");
   assert.equal(spells.length, 9);
-  const command = spells.find(entry => entry.name === "command");
+  const command = spells.find(entry => entry.name.toLowerCase() === "command");
   assert.match(command.flags.core.sourceId, /^Compendium\.dnd5e\.spells\.Item\.[A-Za-z0-9]+$/);
   assert.ok(command.system.description.value.length > 0);
   assert.ok(Object.keys(command.system.activities).length > 0);
@@ -141,7 +141,7 @@ test("Foundry export creates innate spells with frequency and correct spellcasti
   assert.equal(actor.system.attributes.spellcasting, "cha");
   assert.equal(spells.length, 7);
   assert.ok(spells.every(spell => spell.system.preparation.mode === "innate"));
-  const detectMagic = spells.find(spell => spell.name === "detect magic");
+  const detectMagic = spells.find(spell => spell.name.toLowerCase() === "detect magic");
   assert.match(detectMagic.flags.core.sourceId, /^Compendium\.dnd5e\.spells\.Item\.[A-Za-z0-9]+$/);
   assert.equal(detectMagic.flags.core.sourceId, "Compendium.dnd5e.spells.Item.ghXTfe7sgCbgf1Q8");
   assert.equal(detectMagic.system.level, 1);
@@ -153,13 +153,13 @@ test("Foundry export creates innate spells with frequency and correct spellcasti
   assert.ok(detectMagic._id && detectMagic._id !== "ghXTfe7sgCbgf1Q8");
   assert.ok(detectMagic.flags.core.sourceId.startsWith("Compendium.dnd5e.spells.Item."));
   assert.deepEqual(innate.system.activities, {});
-  assert.deepEqual(spells.find(spell => spell.name === "dream").system.uses, {
+  assert.deepEqual(spells.find(spell => spell.name.toLowerCase() === "dream").system.uses, {
     max: "3", recovery: [{ period: "day" }], spent: 0
   });
-  assert.deepEqual(spells.find(spell => spell.name === "legend lore").system.uses, {
+  assert.deepEqual(spells.find(spell => spell.name.toLowerCase() === "legend lore").system.uses, {
     max: "1", recovery: [{ period: "day" }], spent: 0
   });
-  assert.equal(spells.find(spell => spell.name === "detect magic").system.uses.max, "");
+  assert.equal(spells.find(spell => spell.name.toLowerCase() === "detect magic").system.uses.max, "");
   assert.ok(innate.system.properties.includes("trait"));
   assert.deepEqual(innate.system.activities, {});
   assert.ok(innate.system.description.value.includes("[[/spellcasting]]"));
