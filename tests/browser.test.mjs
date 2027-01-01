@@ -23,7 +23,7 @@ const creature=(name)=>[
 test("paste imports from start, dialog, and page; editor paste remains an edit and Undo restores Library",async t=>{
   const server=createServer(async(req,res)=>{
     const name=(req.url||"/").split("?")[0].replace(/^\/+/,"")||"index.html";
-    if(!["index.html","core.js","enrichers.js"].includes(name)){res.writeHead(404);res.end();return;}
+    if(!["index.html","core.js","enrichers.js","spell-uuids.js"].includes(name)){res.writeHead(404);res.end();return;}
     try{
       const data=await readFile(join(root,name));
       res.writeHead(200,{"content-type":name.endsWith(".html")?"text/html":"text/javascript"});
