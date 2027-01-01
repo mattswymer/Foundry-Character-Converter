@@ -26,11 +26,12 @@ const spells = {}, data = {};
 for (let start = 0; start < files.length; start += 12) {
   const batch = files.slice(start, start + 12);
   const contents = await Promise.all(batch.map(file => getText(file.download_url)));
-  for (const sourceText of contents) {
-    const spell = parse(sourceText);
-    if (!spell?._id || !spell?.name || spell.type !== "spell" || !spell.system) {
-      throw new Error("Could not parse a complete spell source record.");
+  for (let index = 0; index < contents.length; index++) {
+    const spell = parse(contents[index]);
+    if (!spell?._id || !spell?.name || !spell.system) {
+      throw new Error(`Could not parse spell source record: ${batch[index].path} (id=${spell?._id}, name=${spell?.name}, type=${spell?.type}, system=${Boolean(spell?.system)}).`);
     }
+    if (spell.type !== "spell") continue;
     const key = normalize(spell.name);
     spells[key] = `Compendium.dnd5e.spells.Item.${spell._id}`;
     data[key] = spell;
