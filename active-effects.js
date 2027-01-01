@@ -8,13 +8,13 @@ const ABILITIES = {
 };
 
 const BONUS_RULES = [
-  { key: "system.attributes.ac.bonus", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+AC\b/i },
-  { key: "system.bonuses.abilities.save", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+saving\s+throws?\b/i },
-  { key: "system.bonuses.abilities.check", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+ability\s+checks?\b/i },
-  { key: "system.bonuses.mwak.attack", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+melee\s+(?:weapon\s+)?attack\s+rolls?\b/i },
-  { key: "system.bonuses.rwak.attack", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+ranged\s+(?:weapon\s+)?attack\s+rolls?\b/i },
-  { key: "system.bonuses.msak.attack", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+melee\s+spell\s+attack\s+rolls?\b/i },
-  { key: "system.bonuses.rsak.attack", pattern: /(?:has|gains|receives)\s+(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+ranged\s+spell\s+attack\s+rolls?\b/i }
+  { key: "system.attributes.ac.bonus", pattern: /(?:(?:has|gains|receives)\s+)?(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+AC\b/i },
+  { key: "system.bonuses.abilities.save", pattern: /(?:(?:has|gains|receives)\s+)?(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+saving\s+throws?\b/i },
+  { key: "system.bonuses.abilities.check", pattern: /(?:(?:has|gains|receives)\s+)?(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+ability\s+checks?\b/i },
+  { key: "system.bonuses.mwak.attack", pattern: /(?:(?:has|gains|receives)\s+)?(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+melee\s+(?:weapon\s+)?attack\s+rolls?\b/i },
+  { key: "system.bonuses.rwak.attack", pattern: /(?:(?:has|gains|receives)\s+)?(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+ranged\s+(?:weapon\s+)?attack\s+rolls?\b/i },
+  { key: "system.bonuses.msak.attack", pattern: /(?:(?:has|gains|receives)\s+)?(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+melee\s+spell\s+attack\s+rolls?\b/i },
+  { key: "system.bonuses.rsak.attack", pattern: /(?:(?:has|gains|receives)\s+)?(?:a\s+)?\+?(\d+)\s+bonus\s+to\s+ranged\s+spell\s+attack\s+rolls?\b/i }
 ];
 
 const CONDITIONAL = /\b(?:while|when|whenever|if|unless|until|against|within|outside|during|per|for each)\b/i;
