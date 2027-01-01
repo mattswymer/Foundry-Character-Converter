@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fromText, toFoundry } from "../core.js";
+import { fromText, toFoundry, resolveEnrichers } from "../core.js";
 
 const boneKnight = `Bone Knight
 Medium Humanoid (Any Race), Any Non-Good Alignment
@@ -99,4 +99,49 @@ test("Foundry export uses short activity enrichers and creates spellcasting item
   assert.equal(actor.system.attributes.spell.level, 8);
   assert.equal(actor.system.spells.spell1.value, 4);
   assert.equal(actor.system.spells.spell2.value, 3);
+});
+
+const duskHag = [
+  "Dusk Hag",
+  "Medium Fey, Neutral Evil",
+  "Armor Class 17 (natural armor)",
+  "Hit Points 82 (15d8 + 15)",
+  "Speed 30 ft.",
+  "STR 11 (+0) DEX 14 (+2) CON 12 (+1) INT 17 (+3) WIS 16 (+3) CHA 18 (+4)",
+  "Challenge 6 (2,300 XP)",
+  "",
+  "Innate Spellcasting. The hag’s spellcasting ability is Charisma (spell save DC 15). She can innately cast the following spells, requiring no material components:",
+  "At will: detect magic, disguise self",
+  "3/day each: dream, hypnotic pattern, sleep (9d8)",
+  "1/day each: legend lore, scrying",
+  "",
+  "Actions",
+  "Nightmare Touch. Melee Spell Attack: +7 to hit, reach 5 ft., one target. Hit: 18 (4d6 + 4) psychic damage."
+].join("\n");
+
+test("Foundry export creates innate spells with frequency and correct spellcasting description", () => {
+  const creature = fromText(duskHag);
+  const actor = toFoundry(creature, "2014");
+  const item = name => actor.items.find(entry => entry.name === name);
+  const innate = item("Innate Spellcasting");
+  const spells = actor.items.filter(entry => entry.type === "spell");
+
+  assert.equal(actor.system.attributes.spellcasting, "cha");
+  assert.equal(spells.length, 7);
+  assert.ok(spells.every(spell => spell.system.method === "innate"));
+  assert.ok(spells.every(spell => spell.system.level === 0));
+  assert.deepEqual(spells.find(spell => spell.name === "dream").system.uses, {
+    max: "3", recovery: [{ period: "day" }], spent: 0
+  });
+  assert.deepEqual(spells.find(spell => spell.name === "legend lore").system.uses, {
+    max: "1", recovery: [{ period: "day" }], spent: 0
+  });
+  assert.equal(spells.find(spell => spell.name === "detect magic").system.uses.max, "");
+  assert.match(innate.system.description.value, /\\[\\[\\/spellcasting\\]\\]/);
+  const rendered = resolveEnrichers(innate.system.description.value, actor, innate);
+  assert.match(rendered, /can innately cast the following spells/);
+  assert.match(rendered, /spell save DC 15/);
+  assert.match(rendered, /At Will: detect magic, disguise self/);
+  assert.match(rendered, /3\\/Day: dream, hypnotic pattern, sleep/);
+  assert.match(rendered, /1\\/Day: legend lore, scrying/);
 });
