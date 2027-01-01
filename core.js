@@ -278,56 +278,97 @@ export function toFoundry(c,edition) {
   const id=()=>Array.from({length:16},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[Math.random()*36|0]).join('');
   const esc=s=>String(s??'').replace(/&(?!Reference\[)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const saves=bonuses(c.saves),sk=bonuses(c.skills),t=v=>({value:[],custom:v});
-  const parseAttack=(text)=>{
-    const m=text.match(/\b(Melee|Ranged)(?:\s+(Weapon|Spell))?\s+Attack(?:\s+Roll)?:\s*([+-]\s*\d+)\s*(?:to hit)?(?:,\s*(reach|range)\s*([\d.]+(?:\/[\d.]+)?)\s*(?:ft\.?|self))?(?:,\s*(one|\d+)\s+(?:targets?|creatures?))?/i);
+  const activation=section=>({actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary',lair:'lair'}[section]||'action');
+  const damagePart=(formula,type)=>({custom:{enabled:true,formula:String(formula).trim()},types:[String(type).toLowerCase()]});
+
+  // A statblock's damage is a list, not a single roll. Keep every damage
+  // component in the activity and let Foundry render the complete result.
+  const parseDamages=text=>{
+    const out=[],re=/(?:(\d+)\s*)?\(([^)]+)\)\s*([a-z][a-z -]*?)\s+damage\b|((?:\d+d\d+|\d+)(?:\s*[+-]\s*\d+)?)\s+([a-z][a-z -]*?)\s+damage\b/gi;
+    for(const m of text.matchAll(re)){
+      const formula=(m[2]||m[4]||'').trim(),type=(m[3]||m[5]||'').trim().toLowerCase();
+      if(!formula||!type)continue;
+      out.push({formula,type,average:m[1]?Number(m[1]):null,start:m.index,end:m.index+m[0].length});
+    }
+    return out;
+  };
+  const parseAttack=text=>{
+    const m=text.match(/\b(Melee(?:\s+or\s+Ranged)?|Ranged(?:\s+or\s+Melee)?)\s+(?:(Weapon|Spell)\s+)?Attack(?:\s+Roll)?:\s*([+-]\s*\d+)\s*(?:to hit)?/i);
     if(!m)return null;
-    const distances=String(m[5]||'').split('/');
-    return {mode:m[1].toLowerCase(),classification:/spell/i.test(m[2]||'')?'spell':'weapon',bonus:Number(m[3].replace(/\s/g,'')),distanceType:(m[4]||'').toLowerCase(),distance:Number(distances[0])||null,longDistance:Number(distances[1])||null,count:m[6]==='one'?1:Number(m[6])||1};
+    const rest=text.slice(m.index+m[0].length);
+    const reach=rest.match(/\breach\s+([\d.]+)\s*(?:ft\.?|self)\b?/i);
+    const range=rest.match(/\brange\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\s*(?:ft\.?)?/i);
+    const count=rest.match(/,\s*(one|\d+)\s+(?:target|creature)s?\b/i);
+    const mode=/both|or/.test(m[1].toLowerCase())?'both':/^ranged/i.test(m[1])?'ranged':'melee';
+    return {mode,classification:/spell/i.test(m[2]||'')?'spell':'weapon',bonus:Number(m[3].replace(/\s/g,'')),
+      reach:reach?Number(reach[1]):null,range:range?Number(range[1]):null,longRange:range?.[2]?Number(range[2]):null,
+      count:count?(count[1].toLowerCase()==='one'?1:Number(count[1])||1):1,
+      start:m.index,headerEnd:m.index+m[0].length};
   };
-  const parseDamage=(text)=>{
-    const m=text.match(/\b(?:Hit|Failure|Success|Effect):\s*(?:(\d+)\s*)?\(([^)]+)\)\s*([a-z]+)\s+damage\b/i);
-    if(m)return {average:m[1]?Number(m[1]):null,formula:m[2].trim(),type:m[3].toLowerCase(),start:m.index,end:m.index+m[0].length};
-    const direct=text.match(/\b(?:Hit|Failure|Success|Effect):\s*((?:\d+d\d+|\d+)(?:\s*[+-]\s*\d+)?)\s+([a-z]+)\s+damage\b/i);
-    if(direct)return {average:null,formula:direct[1].trim(),type:direct[2].toLowerCase(),start:direct.index,end:direct.index+direct[0].length};
-    return null;
+  const findHeaderEnd=(text,attack)=>{
+    const tail=text.slice(attack.headerEnd);
+    const target=tail.match(/,\s*(?:one|\d+)\s+(?:target|creature)s?\./i);
+    if(target)return attack.headerEnd+target.index+target[0].length;
+    const distance=tail.match(/(?:reach\s+[\d.]+\s*(?:ft\.?|self)|range\s+[\d.]+(?:\s*\/\s*[\d.]+)?\s*ft\.?)/i);
+    return distance?attack.headerEnd+distance.index+distance[0].length:attack.headerEnd;
   };
-  const damagePart=(formula,type)=>({custom:{enabled:true,formula:String(formula)},types:[type]});
   const buildEntry=(section,e)=>{
-    const activityId=id(),attack=parseAttack(e.text),damage=parseDamage(e.text);
+    const activityId=id(),attack=parseAttack(e.text),damages=parseDamages(e.text);
     const save=e.text.match(/\bDC\s*(\d+)\s+((?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma))\s+saving throw\b/i);
     const check=e.text.match(/\bDC\s*(\d+)\s+((?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma))(?:\s*\(([^)]+)\))?\s+check\b/i);
-    const heal=e.text.match(/\b(?:regains?|restores?)\s+(\d+)\s*\(([^)]+)\)\s+hit points\b/i);
-    let activity=null,description=e.text,range={units:'ft'},systemRange={units:'ft'};
+    const heal=e.text.match(/\b(?:regains?|restores?|heals?)\s+(?:(\d+)\s*)?\(([^)]+)\)\s+hit points\b/i)
+      ||e.text.match(/\b(?:regains?|restores?|heals?)\s+((?:\d+d\d+|\d+)(?:\s*[+-]\s*\d+)?)\s+hit points\b/i);
+    let activity=null,description=e.text,systemRange={units:'ft'};
+    const damage=damages.length>0,parts=damages.map(d=>damagePart(d.formula,d.type));
+    const replaceDamages=()=>{
+      if(!damage)return;
+      // Replace from right to left so source offsets remain valid.
+      for(const d of [...damages].reverse())description=description.slice(0,d.start)+' '+description.slice(d.end);
+      description=description.replace(/\s{2,}/g,' ').replace(/\s+([.,;])/g,'$1');
+      const marker='[[/damage activity='+activityId+' format=extended'+ruleOpt+']]';
+      const hit=description.match(/\b(?:Hit|Failure|Success|Effect):/i);
+      if(hit){const at=hit.index+hit[0].length;description=description.slice(0,at)+' '+marker+description.slice(at);}
+      else description=description.trim()+' '+marker;
+    };
     if(attack){
-      if(attack.distanceType==='reach'){range.value=attack.distance;systemRange.reach=attack.distance;}
-      if(attack.distanceType==='range'){range.value=attack.distance;systemRange.value=attack.distance;if(attack.longDistance)systemRange.long=attack.longDistance;}
-      activity={_id:activityId,type:'attack',activation:{type:({actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary',lair:'lair'}[section]||'action'),value:1},
-        attack:{flat:!e.attackMeta,bonus:String(e.attackMeta?Math.max(0,e.attackMeta.rank-1)*pb(c.cr)+Number(e.attackMeta.extra||0):attack.bonus),ability:e.attackMeta?.ability||(attack.mode==='ranged'?'dex':'str'),type:{value:attack.mode,classification:attack.classification}},
-        range,target:{affects:{count:String(attack.count),type:'creature'}},damage:{includeBase:false,parts:damage?[damagePart(damage.formula,damage.type)]:[]}};
-      const prefix=e.text.match(/\b(?:Melee|Ranged)(?:\s+(?:Weapon|Spell))?\s+Attack:\s*.*?,\s*(?:one|\d+)\s+targets?\./i)||e.text.match(/\b(?:Melee|Ranged)(?:\s+(?:Weapon|Spell))?\s+Attack\s+Roll:\s*.*?(?:ft\.|self)/i);
-      if(damage)description=description.slice(0,damage.start)+'[[/damage activity='+activityId+' format=extended'+ruleOpt+']]' +description.slice(damage.end);
-      if(prefix)description=description.replace(prefix[0],'[[/attack activity='+activityId+' format=extended'+ruleOpt+']].');
+      const range={units:'ft'};
+      if(attack.reach!=null){range.value=attack.reach;systemRange.reach=attack.reach;}
+      if(attack.range!=null){range.value=attack.range;systemRange.value=attack.range;if(attack.longRange!=null)systemRange.long=attack.longRange;}
+      activity={_id:activityId,type:'attack',activation:{type:activation(section),value:1},
+        attack:{flat:!e.attackMeta,bonus:String(e.attackMeta?Math.max(0,e.attackMeta.rank-1)*pb(c.cr)+Number(e.attackMeta.extra||0):attack.bonus),
+          ability:e.attackMeta?.ability||(attack.mode==='ranged'?'dex':'str'),type:{value:attack.mode==='both'?'melee':' '+attack.mode,classification:attack.classification}},
+        range,target:{affects:{count:String(attack.count),type:'creature'}},
+        damage:{includeBase:false,parts}};
+      if(attack.mode==='both')activity.attack.type.value='melee';
+      replaceDamages();
+      const end=findHeaderEnd(e.text,attack);
+      description=description.slice(0,attack.start)+'[[/attack activity='+activityId+' format=extended'+ruleOpt+']]'+description.slice(end);
+      description=description.replace(/\]\]\s*\./,']].');
     }else if(save){
       const ability=save[2].slice(0,3).toLowerCase();
-      activity={_id:activityId,type:'save',activation:{type:({actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary',lair:'lair'}[section]||'action'),value:1},
+      activity={_id:activityId,type:'save',activation:{type:activation(section),value:1},
         save:{ability:[ability],dc:{formula:String(save[1])}},target:{affects:{count:'1',type:'creature'}}};
-      if(damage){activity.damage={onSave:'half',parts:[damagePart(damage.formula,damage.type)]};description=description.slice(0,damage.start)+'[[/damage activity='+activityId+' format=extended'+ruleOpt+']]'+description.slice(damage.end);}
-      description=description.replace(save[0],'[[/save activity='+activityId+' format=long]]');
+      if(damage){activity.damage={onSave:'half',parts};replaceDamages();}
+      description=description.replace(save[0],'[[/save activity='+activityId+' format=long'+ruleOpt+']]');
     }else if(check){
       const ability=check[2].slice(0,3).toLowerCase();
-      activity={_id:activityId,type:'check',activation:{type:({actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary',lair:'lair'}[section]||'action'),value:1},
-        check:{ability,associated:check[3]?[Object.entries(SKILLS).find(([,entry])=>entry[0].toLowerCase()===check[3].toLowerCase())?.[0]||check[3].toLowerCase()]:[],dc:{formula:String(check[1])}}};
-      if(damage)activity.damage={includeBase:false,parts:[damagePart(damage.formula,damage.type)]};
-      if(damage)description=description.slice(0,damage.start)+'[[/damage activity='+activityId+' format=extended'+ruleOpt+']]'+description.slice(damage.end);
-      description=description.replace(check[0],'[[/check activity='+activityId+' format=long'+ruleOpt+']]' );
+      const skill=check[3]?[Object.entries(SKILLS).find(([,entry])=>entry[0].toLowerCase()===check[3].toLowerCase())?.[0]||check[3].toLowerCase()]:[];
+      activity={_id:activityId,type:'check',activation:{type:activation(section),value:1},
+        check:{ability,associated:skill,dc:{formula:String(check[1])}}};
+      if(damage){activity.damage={includeBase:false,parts};replaceDamages();}
+      description=description.replace(check[0],'[[/check activity='+activityId+' format=long'+ruleOpt+']]');
     }else if(heal){
-      activity={_id:activityId,type:'heal',activation:{type:({actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary',lair:'lair'}[section]||'action'),value:1},
-        healing:damagePart(heal[2],'healing'),target:{affects:{count:'1',type:'creature'}}};
+      const formula=heal[2]||heal[1],activityFormula=String(formula).trim();
+      activity={_id:activityId,type:'heal',activation:{type:activation(section),value:1},
+        healing:damagePart(activityFormula,'healing'),target:{affects:{count:'1',type:'creature'}}};
       description=description.replace(heal[0],heal[0]+' ([[/heal activity='+activityId+' format=short'+ruleOpt+']])');
     }else if(damage){
-      activity={_id:activityId,type:'damage',activation:{type:({actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary',lair:'lair'}[section]||'action'),value:1},
-        damage:{includeBase:false,parts:[damagePart(damage.formula,damage.type)]}};
-      description=description.slice(0,damage.start)+'[[/damage activity='+activityId+' format=extended'+ruleOpt+']]'+description.slice(damage.end);
+      activity={_id:activityId,type:'damage',activation:{type:activation(section),value:1},
+        damage:{includeBase:false,parts}};
+      replaceDamages();
+    }else{
+      // Keep ordinary text untouched; Foundry enrichers should only be added
+      // when there is a real activity to reference.
     }
     return {activity,description,systemRange};
   };
@@ -335,7 +376,8 @@ export function toFoundry(c,edition) {
     const built=buildEntry(section,e),activities=built.activity?{[built.activity._id]:built.activity}:{};
     return {_id:id(),name:e.name||'Feature',type:'feat',img:'icons/svg/item-bag.svg',
       flags:{'foundry-character-converter':{section}},
-      system:{type:{value:'monster'},range:built.systemRange,description:{value:enrichDescriptionText(built.description,c).split('\n').map(p=>'<p>'+esc(p)+'</p>').join('')},activities}};
+      system:{type:{value:'monster'},range:built.systemRange,
+        description:{value:enrichDescriptionText(built.description,c).split('\n').map(p=>'<p>'+esc(p)+'</p>').join('')},activities}};
   }));
   const gearItems=String(c.gear||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean).map(name=>({_id:id(),name,type:'loot',img:'icons/svg/item-bag.svg',system:{description:{value:''}}}));
   items.push(...gearItems);
