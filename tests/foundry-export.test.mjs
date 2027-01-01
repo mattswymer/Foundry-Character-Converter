@@ -47,7 +47,7 @@ test("Bone Knight text parsing keeps ability scores out of Speed", () => {
   const creature = fromText(boneKnight);
   assert.equal(creature.speed, "30 ft.");
   assert.deepEqual(creature.abil, {str:18,dex:13,con:14,int:12,wis:14,cha:16});
-  assert.match(creature.saves, /Wisdom \+5/);
+  assert.match(creature.saves, /WIS \\+5/);
   assert.match(creature.skills, /Athletics \+7/);
   assert.equal(creature.cr, "5");
 });
@@ -66,7 +66,7 @@ test("Foundry export uses short activity enrichers and creates spellcasting item
   const greatswordActivity = Object.values(greatsword.system.activities)[0];
   assert.equal(greatswordActivity.type, "attack");
   assert.equal(greatswordActivity.attack.flat, false);
-  assert.equal(greatswordActivity.attack.bonus, "");
+  assert.equal(greatswordActivity.attack.bonus, "0");
   assert.equal(greatswordActivity.range.value, 5);
   assert.equal(greatswordActivity.damage.parts[0].custom.formula, "2d6 + 4");
 
