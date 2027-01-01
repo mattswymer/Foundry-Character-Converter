@@ -90,14 +90,15 @@ test("Foundry export uses short activity enrichers and creates spellcasting item
   assert.equal(useActivity.activation.type, "action");
 
   assert.equal(spellcasting.system.description.value, "<p>[[/spellcasting]]</p>");
-  assert.equal(Object.values(spellcasting.system.activities)[0].type, "cast");
+  assert.ok(spellcasting.system.properties.includes("trait"));
+  assert.deepEqual(spellcasting.system.activities, {});
   const spells = actor.items.filter(entry => entry.type === "spell");
   assert.equal(spells.length, 9);
   const command = spells.find(entry => entry.name === "command");
   assert.match(command.flags.core.sourceId, /^Compendium\.dnd5e\.spells\.Item\.[A-Za-z0-9]+$/);
-  const commandCast = Object.values(spellcasting.system.activities).find(activity => activity.name === "command");
-  assert.equal(commandCast.spell.uuid, command.flags.core.sourceId);
-  assert.equal(commandCast.spell.spellbook, false);
+  assert.ok(command.flags.core.sourceId.startsWith("Compendium.dnd5e.spells.Item."));
+  assert.equal(command.system.level, 1);
+  assert.equal(command.system.ability, "cha");
   assert.equal(spells.filter(entry => entry.system.level === 1).length, 4);
   assert.equal(spells.filter(entry => entry.system.level === 2).length, 5);
   assert.equal(actor.system.attributes.spellcasting, "cha");
@@ -137,10 +138,8 @@ test("Foundry export creates innate spells with frequency and correct spellcasti
   assert.ok(spells.every(spell => spell.system.level === 0));
   const detectMagic = spells.find(spell => spell.name === "detect magic");
   assert.match(detectMagic.flags.core.sourceId, /^Compendium\.dnd5e\.spells\.Item\.[A-Za-z0-9]+$/);
-  const detectMagicCast = Object.values(innate.system.activities).find(activity => activity.name === "detect magic");
-  assert.equal(detectMagicCast.spell.uuid, detectMagic.flags.core.sourceId);
-  assert.equal(detectMagicCast.consumption.spellSlot, false);
-  assert.equal(detectMagicCast.uses.max, "");
+  assert.ok(detectMagic.flags.core.sourceId.startsWith("Compendium.dnd5e.spells.Item."));
+  assert.deepEqual(innate.system.activities, {});
   assert.deepEqual(spells.find(spell => spell.name === "dream").system.uses, {
     max: "3", recovery: [{ period: "day" }], spent: 0
   });
@@ -148,6 +147,8 @@ test("Foundry export creates innate spells with frequency and correct spellcasti
     max: "1", recovery: [{ period: "day" }], spent: 0
   });
   assert.equal(spells.find(spell => spell.name === "detect magic").system.uses.max, "");
+  assert.ok(innate.system.properties.includes("trait"));
+  assert.deepEqual(innate.system.activities, {});
   assert.ok(innate.system.description.value.includes("[[/spellcasting]]"));
   const rendered = resolveEnrichers(innate.system.description.value, actor, innate);
   assert.match(rendered, /can innately cast the following spells/);
