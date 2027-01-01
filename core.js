@@ -348,7 +348,7 @@ export function toFoundry(c,edition) {
           bonus:e.attackMeta?String(Math.max(0,e.attackMeta.rank-1)*pb(c.cr)+Number(e.attackMeta.extra||0)):
             (attack.bonus===(mod(c.abil[attack.mode==='ranged'?'dex':'str'])+pb(c.cr))?'':String(attack.bonus)),
           ability:e.attackMeta?.ability||(attack.mode==='ranged'?'dex':'str'),type:{value:attack.mode==='both'?'melee':attack.mode,classification:attack.classification}},
-        range:weaponAttack?{units:'ft',value:attack.range??attack.reach??null,long:attack.longRange??null}:{...range,long:attack.longRange??null},
+        range:weaponAttack?{units:'ft'}:{...range,long:attack.longRange??null},
         target:{affects:{count:String(attack.count),type:'creature'}},
         damage:{includeBase:weaponAttack,parts}};
       if(attack.mode==='both')activity.attack.type.value='melee';
