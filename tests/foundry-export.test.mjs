@@ -93,6 +93,11 @@ test("Foundry export uses short activity enrichers and creates spellcasting item
   assert.equal(Object.values(spellcasting.system.activities)[0].type, "cast");
   const spells = actor.items.filter(entry => entry.type === "spell");
   assert.equal(spells.length, 9);
+  const command = spells.find(entry => entry.name === "command");
+  assert.match(command.flags.core.sourceId, /^Compendium\\.dnd5e\\.spells\\.Item\\.[A-Za-z0-9]+$/);
+  const commandCast = Object.values(spellcasting.system.activities).find(activity => activity.name === "command");
+  assert.equal(commandCast.spell.uuid, command.flags.core.sourceId);
+  assert.equal(commandCast.spell.spellbook, false);
   assert.equal(spells.filter(entry => entry.system.level === 1).length, 4);
   assert.equal(spells.filter(entry => entry.system.level === 2).length, 5);
   assert.equal(actor.system.attributes.spellcasting, "cha");
@@ -130,6 +135,12 @@ test("Foundry export creates innate spells with frequency and correct spellcasti
   assert.equal(spells.length, 7);
   assert.ok(spells.every(spell => spell.system.method === "innate"));
   assert.ok(spells.every(spell => spell.system.level === 0));
+  const detectMagic = spells.find(spell => spell.name === "detect magic");
+  assert.match(detectMagic.flags.core.sourceId, /^Compendium\\.dnd5e\\.spells\\.Item\\.[A-Za-z0-9]+$/);
+  const detectMagicCast = Object.values(innate.system.activities).find(activity => activity.name === "detect magic");
+  assert.equal(detectMagicCast.spell.uuid, detectMagic.flags.core.sourceId);
+  assert.equal(detectMagicCast.consumption.spellSlot, false);
+  assert.equal(detectMagicCast.uses.max, "");
   assert.deepEqual(spells.find(spell => spell.name === "dream").system.uses, {
     max: "3", recovery: [{ period: "day" }], spent: 0
   });
