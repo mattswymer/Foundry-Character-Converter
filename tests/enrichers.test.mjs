@@ -517,7 +517,11 @@ test("Foundry export creates linked attack and damage activities with average da
   assert.equal(activity.type,"attack");
   assert.equal(activity.attack.bonus,"5");
   assert.equal(activity.attack.flat,true);
-  assert.equal(activity.damage.parts[0].custom.formula,"2d8 + 2");
+  assert.equal(item.type,"weapon");
+  assert.equal(item.system.damage.base.number,2);
+  assert.equal(item.system.damage.base.denomination,8);
+  assert.equal(item.system.damage.base.bonus,"2");
+  assert.equal(activity.damage.includeBase,true);
   assert.match(item.system.description.value,/\[\[\/attack extended\]\]/);
   assert.match(item.system.description.value,/\[\[\/damage extended\]\]/);
   const modernExport=toFoundry(source,"24");
