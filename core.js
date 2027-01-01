@@ -1,4 +1,5 @@
 import { resolveEnrichers, spellcastingText, LANGUAGE_NAMES, ABILITY_NAMES } from './enrichers.js';
+import { SPELL_UUIDS } from './spell-uuids.js';
 export { resolveEnrichers };
 
 export const AB = ['str','dex','con','int','wis','cha'];
@@ -416,11 +417,16 @@ export function toFoundry(c,edition) {
     const abilityMatch=text.match(/spellcasting ability is (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)|using (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) as the spellcasting ability/i);
     if(abilityMatch)spellAbility=(abilityMatch[1]||abilityMatch[2]).slice(0,3).toLowerCase();
     const innate=/innate/i.test(spellcastingEntry.entry.name||'')||/innately cast/i.test(text);
+    const normalizeSpellName=name=>String(name||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const unmatchedSpells=[];
     const addSpells=(rawNames,level,method,uses={max:'',recovery:[],spent:0})=>{
       for(const rawName of rawNames.split(',')){
         const name=rawName.trim().replace(/\s*\([^)]*\)\s*$/,'');
         if(!name)continue;
+        const sourceUuid=SPELL_UUIDS[normalizeSpellName(name)]||null;
+        if(!sourceUuid)unmatchedSpells.push(name);
         spellItems.push({_id:id(),name,type:'spell',img:'icons/svg/book.svg',
+          ...(sourceUuid?{flags:{core:{sourceId:sourceUuid}}}:{}),
           system:{level,school:'',ability:spellAbility,method,prepared:1,uses:{...uses},activities:{}}});
       }
     };
@@ -442,13 +448,16 @@ export function toFoundry(c,edition) {
     }
     const feature=items.find(item=>item.name===spellcastingEntry.entry.name);
     if(feature){
-      const castId=id();
       feature.system.description.value='<p>[[/spellcasting]]</p>';
-      feature.system.activities={[castId]:{_id:castId,type:'cast',name:'',activation:{type:'',override:true,condition:''},
-        consumption:{scaling:{allowed:false},spellSlot:!innate,targets:[]},description:{value:'',chatFlavor:''},
-        duration:{units:'inst',expiry:null,concentration:false,override:false},range:{units:'self',override:false},
-        target:{template:{contiguous:false,stationary:false,units:'ft'},affects:{choice:false},override:false,prompt:true},
-        uses:{spent:0,recovery:[]},spell:{challenge:{override:false},properties:[],spellbook:true,uuid:null,ability:spellAbility}}};
+      feature.system.activities=Object.fromEntries(spellItems.map(spell=>{
+        const castId=id(),spellUses=spell.system.uses||{max:'',recovery:[],spent:0};
+        return [castId,{_id:castId,type:'cast',name:spell.name,activation:{type:'',override:true,condition:''},
+          consumption:{scaling:{allowed:false},spellSlot:!innate,targets:[]},description:{value:'',chatFlavor:''},
+          duration:{units:'inst',expiry:null,concentration:false,override:false},range:{units:'self',override:false},
+          target:{template:{contiguous:false,stationary:false,units:'ft'},affects:{choice:false},override:false,prompt:true},
+          uses:{spent:0,max:spellUses.max||'',recovery:spellUses.recovery||[]},
+          spell:{challenge:{override:false},properties:[],spellbook:false,uuid:spell.flags?.core?.sourceId||null,level:spell.system.level,ability:spellAbility}}];
+      }));
     }
   }
   items.push(...spellItems);
@@ -459,7 +468,7 @@ export function toFoundry(c,edition) {
   for(const entry of senses){const m=entry.match(/(blindsight|darkvision|tremorsense|truesight)\s+(\d+)/i);if(m)senseRanges[m[1].toLowerCase()]=Number(m[2]);}
   const special=String(c.senses||'').replace(/\b(?:blindsight|darkvision|tremorsense|truesight)\s+\d+\s*ft\.?,?\s*/gi,'').replace(/,?\s*passive Perception \d+/i,'').trim();
   const init=String(c.initiative||'').trim().replace(/\s/g,'');
-  return {name:c.name,type:'npc',img:'icons/svg/mystery-man.svg',flags:{'foundry-character-converter':{legendaryIntro:c.legendaryIntro||'',xpAward:true}},items,effects:[],system:{
+  return {name:c.name,type:'npc',img:'icons/svg/mystery-man.svg',flags:{'foundry-character-converter':{legendaryIntro:c.legendaryIntro||'',xpAward:true,unmatchedSpells:[...new Set(unmatchedSpells||[])]}},items,effects:[],system:{
     abilities:Object.fromEntries(AB.map(k=>[k,{value:c.abil[k],proficient:(k in saves)||(FULL[k].toLowerCase() in saves)?1:0}])),
     attributes:{spellcasting:spellAbility,spell:{level:casterLevel},ac:{flat:c.ac,calc:'natural'},hp:{value:c.hp,max:c.hp,formula:c.hd},movement:{...speeds(c.speed),units:'ft'},senses:{ranges:senseRanges,special,units:'ft'},init:init?{ability:'dex',roll:{bonus:init}}:undefined},
     details:{alignment:c.alignment,cr:crNum(c.cr),type:{value:c.type.toLowerCase()},biography:{value:'<p>'+esc(c.notes)+'</p><p>XP Award: [[/award '+xp(c.cr)+'xp]]</p>'}},
