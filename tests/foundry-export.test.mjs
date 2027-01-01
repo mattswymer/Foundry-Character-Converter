@@ -47,7 +47,7 @@ test("Bone Knight text parsing keeps ability scores out of Speed", () => {
   const creature = fromText(boneKnight);
   assert.equal(creature.speed, "30 ft.");
   assert.deepEqual(creature.abil, {str:18,dex:13,con:14,int:12,wis:14,cha:16});
-  assert.match(creature.saves, /WIS \\+5/);
+  assert.match(creature.saves, /WIS \+5/);
   assert.match(creature.skills, /Athletics \+7/);
   assert.equal(creature.cr, "5");
 });
