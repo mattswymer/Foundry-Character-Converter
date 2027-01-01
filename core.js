@@ -507,7 +507,7 @@ export function toFoundry(c,edition) {
   }
   const acBonusMatch=Object.values(SECTIONS).flatMap(section=>c[section]||[])
     .map(entry=>entry.text||'')
-    .map(text=>text.match(/\\bAC\\b[^.]*\\bincludes its (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) bonus\\b/i))
+    .map(text=>text.match(/\bAC\b[^.]*\bincludes its (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) bonus\b/i))
     .find(Boolean);
   const acBonusAbility=acBonusMatch?.[1]?.slice(0,3).toLowerCase();
   const acConfig=armorItems.length
