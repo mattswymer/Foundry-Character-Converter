@@ -75,7 +75,7 @@ test("Foundry export uses official monster-feature templates without replacing s
   assert.match(amphibious.system.description.value, /can breathe air and water/);
   assert.doesNotMatch(amphibious.system.description.value, /lookup @name lowercase/);
 
-  const breath = item("Acid Breath (Recharge 5–6)");
+  const breath = item("Acid Breath (Recharge 5-6)");
   assert.equal(breath.img, "icons/magic/acid/projectile-smoke-glowing.webp");
   assert.equal(breath.system.uses.max, "1");
   assert.deepEqual(breath.system.uses.recovery, [{ period: "recharge", formula: "5", type: "recoverAll" }]);
