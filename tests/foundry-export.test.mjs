@@ -63,6 +63,7 @@ const cambion = [
   "Traits",
   "Fiendish Blessing. The AC of the cambion includes its Charisma bonus.",
   "Actions",
+  "Fiendish Charm. One humanoid must succeed on a DC 14 Wisdom saving throw or be charmed for 1 day.",
   "Spear. Melee or Ranged Weapon Attack: +7 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 7 (1d6 + 4) piercing damage, or 8 (1d8 + 4) piercing damage if used with two hands, plus 3 (1d6) fire damage."
 ].join("\n");
 
@@ -88,6 +89,14 @@ test("Foundry export uses official weapon and armor items, versatile damage, and
   assert.equal(spear.system.damage.versatile.number, 1);
   assert.equal(spear.system.damage.versatile.denomination, 8);
   assert.equal(spear.system.damage.versatile.bonus, "@mod");
+
+  const fiendishCharm = actor.items.find(entry => entry.name === "Fiendish Charm");
+  const charmActivity = Object.values(fiendishCharm.system.activities)[0];
+  assert.equal(charmActivity.type, "save");
+  assert.deepEqual(charmActivity.save.ability, ["wis"]);
+  // CHA and CON both produce DC 14; CHA wins by the documented priority order.
+  assert.equal(charmActivity.save.dc.calculation, "cha");
+  assert.equal(charmActivity.save.dc.formula, "");
 
   const spearActivity = Object.values(spear.system.activities)[0];
   assert.equal(spearActivity.type, "attack");
@@ -276,4 +285,23 @@ test("Foundry export creates innate spells with frequency and correct spellcasti
   assert.match(rendered.toLowerCase(), /at will: detect magic, disguise self/);
   assert.ok(rendered.toLowerCase().includes("3/day: dream, hypnotic pattern, sleep"));
   assert.ok(rendered.toLowerCase().includes("1/day: legend lore, scrying"));
+});
+
+test("Foundry export keeps a fixed DC when no ability-based DC matches", () => {
+  const creature = fromText([
+    "Fixed DC Test",
+    "Medium fiend, lawful evil",
+    "Armor Class 12",
+    "Hit Points 20 (3d8 + 6)",
+    "Speed 30 ft.",
+    "STR 10 (+0) DEX 10 (+0) CON 10 (+0) INT 10 (+0) WIS 10 (+0) CHA 10 (+0)",
+    "Challenge 1 (200 XP)",
+    "Actions",
+    "Unusual Charm. One humanoid must succeed on a DC 17 Wisdom saving throw or be charmed."
+  ].join("\n"));
+  const actor = toFoundry(creature, "2014");
+  const charm = actor.items.find(entry => entry.name === "Unusual Charm");
+  const activity = Object.values(charm.system.activities)[0];
+  assert.equal(activity.save.dc.calculation, "");
+  assert.equal(activity.save.dc.formula, "17");
 });
