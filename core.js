@@ -63,7 +63,7 @@ export function fromFoundry(a) {
   c.vuln=list(tr.dv); c.resist=list(tr.dr); c.immune=list(tr.di); c.cimmune=list(tr.ci); c.languages=list(tr.languages,v=>LANGUAGE_NAMES[String(v).toLowerCase()]||cap(v));
 
   const own=items.filter(i=>!i.flags?.dnd5e?.cachedFor);
-  own.filter(i=>['feat','weapon'].includes(i.type)).forEach(i=>{
+  own.filter(i=>['feat','weapon'].includes(i.type)&&i.flags?.['foundry-character-converter']?.section!=='gear').forEach(i=>{
     const y=i.system, act=Object.values(y.activities||{})[0]?.activation?.type||y.activation?.type;
     const sec=i.flags?.['foundry-character-converter']?.section||({action:'actions',bonus:'bonus',reaction:'reactions',legendary:'legendary',lair:'lair',regional:'regional',trait:'traits',feature:'features'}[act]||(i.type==='weapon'?'actions':'traits'));
     const r=y.uses?.recovery?.[0]; let name=i.name;
@@ -80,7 +80,7 @@ export function fromFoundry(a) {
   }
   c.notes=htmlText(det.biography?.value,a);
   if(flags.xpAward)c.notes=c.notes.replace(/(?:^|\n)XP Award:\s*[^\n]*/i,'').trim();
-  const gear=own.filter(i=>['equipment','consumable','loot'].includes(i.type)&&!worn.includes(i)).map(i=>i.name);
+  const gear=own.filter(i=>i.flags?.['foundry-character-converter']?.section==='gear'||(['equipment','consumable','loot'].includes(i.type)&&!worn.includes(i))).map(i=>i.name);
   c.gear=gear.join(', '); if(gear.length) c.warnings.push(`Magic item bonuses are not applied to AC or saves. Check: ${gear.join(', ')}.`);
   const unresolved=[...JSON.stringify(c).matchAll(/\[\[[^\]]+\]\]|&(?:amp;)?Reference\[[^\]]+\]|@(?:UUID|Item|item)\[[^\]]+\]/g)].map(m=>m[0]);
   if(unresolved.length)c.warnings.push("Unresolved Foundry enrichers: "+[...new Set(unresolved)].slice(0,8).join("; ")+(unresolved.length>8?"…":""));
@@ -476,7 +476,8 @@ export function toFoundry(c,edition) {
       if('equipped' in copy.system)copy.system.equipped=equipped;
       if('quantity' in copy.system)copy.system.quantity=1;
     }
-    copy.flags={...(copy.flags||{}),core:{...(copy.flags?.core||{}),sourceId}};
+    copy.flags={...(copy.flags||{}),core:{...(copy.flags?.core||{}),sourceId},
+      'foundry-character-converter':{...(copy.flags?.['foundry-character-converter']||{}),section:equipped?'armor':'gear'}};
     copy._stats={...(copy._stats||{}),compendiumSource:sourceId,duplicateSource:null,exportSource:null};
     delete copy._key;
     delete copy.ownership;
@@ -505,10 +506,7 @@ export function toFoundry(c,edition) {
       embeddedNames.add(key);
     }else unmatchedGear.push(name);
   }
-  const acBonusMatch=Object.values(SECTIONS).flatMap(section=>c[section]||[])
-    .map(entry=>entry.text||'')
-    .map(text=>text.match(/\bAC\b[^.]*\bincludes its (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) bonus\b/i))
-    .find(Boolean);
+  const acBonusMatch=JSON.stringify(c).match(/\bAC\b[^.]*\b(?:includes|include|adds?) (?:its |the )?(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) (?:bonus|modifier)\b/i);
   const acBonusAbility=acBonusMatch?.[1]?.slice(0,3).toLowerCase();
   const acConfig=armorItems.length
     ?acBonusAbility
