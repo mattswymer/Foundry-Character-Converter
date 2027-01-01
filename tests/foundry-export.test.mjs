@@ -142,6 +142,6 @@ test("Foundry export creates innate spells with frequency and correct spellcasti
   assert.match(rendered, /can innately cast the following spells/);
   assert.match(rendered, /spell save DC 15/);
   assert.match(rendered, /At Will: detect magic, disguise self/);
-  assert.match(rendered, /3\\/Day: dream, hypnotic pattern, sleep/);
-  assert.match(rendered, /1\\/Day: legend lore, scrying/);
+  assert.ok(rendered.includes("3/Day: dream, hypnotic pattern, sleep"));
+  assert.ok(rendered.includes("1/Day: legend lore, scrying"));
 });
