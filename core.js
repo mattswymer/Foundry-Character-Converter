@@ -319,7 +319,16 @@ export function toFoundry(c,edition) {
     const heal=e.text.match(/\b(?:regains?|restores?|heals?)\s+(?:(\d+)\s*)?\(([^)]+)\)\s+hit points\b/i)
       ||e.text.match(/\b(?:regains?|restores?|heals?)\s+((?:\d+d\d+|\d+)(?:\s*[+-]\s*\d+)?)\s+hit points\b/i);
     let activity=null,description=e.text,systemRange={units:'ft'};
-    const damage=damages.length>0,parts=damages.map(d=>damagePart(d.formula,d.type));
+    const damage=damages.length>0,weaponAttack=!!attack&&attack.classification==='weapon'&&attack.mode!=='both';
+    const baseDamage=weaponAttack?damages[0]:null;
+    const parts=(weaponAttack?damages.slice(1):damages).map(d=>damagePart(d.formula,d.type));
+    const weaponBase=baseDamage?(()=>{
+      const m=baseDamage.formula.match(/^(\\d+)d(\\d+)(?:\\s*([+-])\\s*(\\d+))?$/i);
+      const ability=attack.mode==='ranged'?'dex':'str',modifier=mod(c.abil[ability]);
+      if(!m)return {types:[baseDamage.type],number:0,denomination:0,bonus:'',scaling:{mode:'',number:1},custom:{enabled:true,formula:baseDamage.formula},modifiers:[]};
+      const rawBonus=m[4]?Number(m[4])*(m[3]==='-'?-1:1):0;
+      return {types:[baseDamage.type],number:Number(m[1]),denomination:Number(m[2]),bonus:m[4]?(rawBonus===modifier?'@mod':String(rawBonus)):'',scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
+    })():{types:[],number:0,denomination:0,bonus:'',scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
     const replaceDamages=()=>{
       if(!damage)return;
       // Replace from right to left so source offsets remain valid.
@@ -339,8 +348,9 @@ export function toFoundry(c,edition) {
           bonus:e.attackMeta?String(Math.max(0,e.attackMeta.rank-1)*pb(c.cr)+Number(e.attackMeta.extra||0)):
             (attack.bonus===(mod(c.abil[attack.mode==='ranged'?'dex':'str'])+pb(c.cr))?'':String(attack.bonus)),
           ability:e.attackMeta?.ability||(attack.mode==='ranged'?'dex':'str'),type:{value:attack.mode==='both'?'melee':attack.mode,classification:attack.classification}},
-        range:{...range,long:attack.longRange??null},target:{affects:{count:String(attack.count),type:'creature'}},
-        damage:{includeBase:false,parts}};
+        range:weaponAttack?{units:'self'}:{...range,long:attack.longRange??null},
+        target:{affects:{count:String(attack.count),type:'creature'}},
+        damage:{includeBase:weaponAttack,parts}};
       if(attack.mode==='both')activity.attack.type.value='melee';
       const end=damages.length?damages[damages.length-1].end:findHeaderEnd(e.text,attack);
       const markers=damages.length?'[[/attack extended]]. [[/damage extended]]':'[[/attack extended]]';
@@ -374,15 +384,24 @@ export function toFoundry(c,edition) {
       // Keep ordinary text untouched; Foundry enrichers should only be added
       // when there is a real activity to reference.
     }
-    return {activity,description,systemRange};
+    const weapon=weaponAttack?{
+      range:{value:attack.range,long:attack.longRange,reach:attack.reach,units:'ft'},
+      proficient:1,uses:{max:'',recovery:[],spent:0},
+      type:{value:attack.mode==='ranged'?'martialR':'martialM',baseItem:String(e.name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')},
+      properties:['gear'],damage:{base:weaponBase,versatile:{types:[],custom:{enabled:false},modifiers:[],scaling:{number:1}}},
+      identified:true,equipped:true,attunement:'',quantity:1,weight:{value:0,units:'lb'},ammunition:{},mastery:'',
+      armor:{value:null},identifier:String(e.name||'weapon').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),
+      unidentified:{description:''},container:null,rarities:[],attuned:false,crew:{value:[]}
+    }:null;
+    return {activity,description,systemRange,weapon};
   };
   const items=Object.keys(SECTIONS).flatMap(section=>c[section].map(e=>{
     const built=buildEntry(section,e),activities=built.activity?{[built.activity._id]:built.activity}:{};
-    return {_id:id(),name:e.name||'Feature',type:'feat',img:'icons/svg/item-bag.svg',
-      flags:{'foundry-character-converter':{section}},
-      system:{type:{value:'monster'},range:built.systemRange,
-        description:{value:enrichDescriptionText(built.description,c).split('\n').map(p=>'<p>'+esc(p)+'</p>').join('')},activities}};
-  }));
+    const description={value:enrichDescriptionText(built.description,c).split('\n').map(p=>'<p>'+esc(p)+'</p>').join('')};
+    const system=built.weapon?{...built.weapon,description,activities}:{type:{value:'monster'},range:built.systemRange,description,activities};
+    return {_id:id(),name:e.name||'Feature',type:built.weapon?'weapon':'feat',img:'icons/svg/item-bag.svg',
+      flags:{'foundry-character-converter':{section}},system};
+  }));;
   const spellcastingEntry=Object.keys(SECTIONS).flatMap(section=>(c[section]||[]).map(entry=>({section,entry})))
     .find(({entry})=>/^spellcasting$/i.test(entry.name||''));
   let spellAbility=c.spellcastingAbility||'int',casterLevel=0;
