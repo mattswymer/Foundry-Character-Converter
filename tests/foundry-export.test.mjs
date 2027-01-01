@@ -52,6 +52,62 @@ test("Bone Knight text parsing keeps ability scores out of Speed", () => {
   assert.equal(creature.cr, "5");
 });
 
+const cambion = [
+  "Cambion",
+  "Medium fiend (devil), lawful evil",
+  "Armor Class 19 (scale mail, Fiendish Blessing)",
+  "Hit Points 82 (11d8 + 33)",
+  "Speed 30 ft., fly 60 ft.",
+  "STR 18 (+4) DEX 18 (+4) CON 16 (+3) INT 14 (+2) WIS 12 (+1) CHA 16 (+3)",
+  "Challenge 5 (1,800 XP)",
+  "Traits",
+  "Fiendish Blessing. The AC of the cambion includes its Charisma bonus.",
+  "Actions",
+  "Spear. Melee or Ranged Weapon Attack: +7 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 7 (1d6 + 4) piercing damage, or 8 (1d8 + 4) piercing damage if used with two hands, plus 3 (1d6) fire damage."
+].join("\n");
+
+test("Foundry export uses official weapon and armor items, versatile damage, and armor-based AC", () => {
+  const actor = toFoundry(fromText(cambion), "2014");
+  const spear = actor.items.find(entry => entry.name === "Spear");
+  const scaleMail = actor.items.find(entry => entry.name === "Scale Mail");
+
+  assert.ok(spear);
+  assert.equal(spear.type, "weapon");
+  assert.equal(spear.flags.core.sourceId, "Compendium.dnd5e.items.Item.OG4nBBydvmfWYXIk");
+  assert.equal(spear._stats.compendiumSource, spear.flags.core.sourceId);
+  assert.equal(spear.img, "icons/weapons/polearms/spear-flared-green.webp");
+  assert.equal(spear.system.type.value, "simpleM");
+  assert.ok(spear.system.properties.includes("thr"));
+  assert.ok(spear.system.properties.includes("ver"));
+  assert.equal(spear.system.range.value, 20);
+  assert.equal(spear.system.range.long, 60);
+  assert.equal(spear.system.range.reach, 5);
+  assert.equal(spear.system.damage.base.number, 1);
+  assert.equal(spear.system.damage.base.denomination, 6);
+  assert.equal(spear.system.damage.base.bonus, "@mod");
+  assert.equal(spear.system.damage.versatile.number, 1);
+  assert.equal(spear.system.damage.versatile.denomination, 8);
+  assert.equal(spear.system.damage.versatile.bonus, "@mod");
+
+  const spearActivity = Object.values(spear.system.activities)[0];
+  assert.equal(spearActivity.type, "attack");
+  assert.equal(spearActivity.attack.type.value, "melee");
+  assert.equal(spearActivity.attack.type.classification, "weapon");
+  assert.equal(spearActivity.damage.includeBase, true);
+  assert.deepEqual(spearActivity.damage.parts.map(part => part.types[0]), ["fire"]);
+  assert.equal(spearActivity.damage.parts[0].custom.formula, "1d6");
+
+  assert.ok(scaleMail);
+  assert.equal(scaleMail.type, "equipment");
+  assert.equal(scaleMail.flags.core.sourceId, "Compendium.dnd5e.items.Item.XmnlF5fgIO3tg6TG");
+  assert.equal(scaleMail.system.type.value, "medium");
+  assert.equal(scaleMail.system.armor.value, 14);
+  assert.equal(scaleMail.system.armor.dex, 2);
+  assert.equal(scaleMail.system.equipped, true);
+  assert.equal(actor.system.attributes.ac.calc, "custom");
+  assert.equal(actor.system.attributes.ac.formula, "@attributes.ac.armor + @attributes.ac.dex + @attributes.ac.shield + @abilities.cha.mod");
+});
+
 test("Foundry export uses official monster-feature templates without replacing statblock descriptions", () => {
   const creature = fromText([
     "Template Test",
