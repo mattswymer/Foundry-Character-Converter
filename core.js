@@ -138,7 +138,7 @@ export function fromText(raw) {
   for(const i of metaIndices){
     let j=i+1;
     const fieldKey=labelAt(i)?.[0];
-    while(j<lines.length&&!labelAt(j)&&!isSection(lines[j])&&!descriptorRe.test(lines[j])&&!/^(?:STR|DEX|CON|INT|WIS|CHA)(?:\s+\d{1,2}\b)?$/i.test(lines[j])&&!/^\d{1,2}\s*\(\s*[+\-−–]\d+\s*\)$/.test(lines[j])&&!/^[A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a|from|with|in|into|for))*(?: \([^)]*\))?\./.test(lines[j])){
+    while(j<lines.length&&!labelAt(j)&&!isSection(lines[j])&&!descriptorRe.test(lines[j])&&!/^(?:STR|DEX|CON|INT|WIS|CHA)(?:\s+\d{1,2}\b.*)?$/i.test(lines[j])&&!/^\d{1,2}\s*\(\s*[+\-−–]\d+\s*\)$/.test(lines[j])&&!/^[A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a|from|with|in|into|for))*(?: \([^)]*\))?\./.test(lines[j])){
       if(fieldKey==='cr'&&!/^(?:proficiency bonus|pb\b|\d+\s*xp\b)/i.test(lines[j]))break;
       j++;
     }
