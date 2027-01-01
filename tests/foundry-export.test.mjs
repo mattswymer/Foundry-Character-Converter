@@ -52,6 +52,56 @@ test("Bone Knight text parsing keeps ability scores out of Speed", () => {
   assert.equal(creature.cr, "5");
 });
 
+test("Foundry export uses official monster-feature templates without replacing statblock descriptions", () => {
+  const creature = fromText([
+    "Template Test",
+    "Medium dragon, chaotic evil",
+    "Armor Class 17",
+    "Hit Points 120 (16d8 + 48)",
+    "Speed 30 ft.",
+    "Challenge 8 (3,900 XP)",
+    "Traits",
+    "Amphibious. The creature can breathe air and water.",
+    "Actions",
+    "Acid Breath (Recharge 5–6). Each creature in a 60-foot line must make a DC 18 Dexterity saving throw, taking 54 (12d8) acid damage on a failed save, or half as much damage on a successful one.",
+    "Bite. Melee Weapon Attack: +9 to hit, reach 10 ft., one target. Hit: 22 (3d10 + 6) piercing damage.",
+    "Multiattack. The creature makes three attacks."
+  ].join("\n"));
+  const actor = toFoundry(creature, "2014");
+  const item = name => actor.items.find(entry => entry.name === name);
+  const amphibious = item("Amphibious");
+  assert.equal(amphibious.img, "icons/environment/creatures/frog-spotted-green.webp");
+  assert.equal(amphibious.flags.core.sourceId, "Compendium.dnd5e.monsterfeatures.Item.4Fap14HgvAwTAZuD");
+  assert.match(amphibious.system.description.value, /can breathe air and water/);
+  assert.doesNotMatch(amphibious.system.description.value, /lookup @name lowercase/);
+
+  const breath = item("Acid Breath (Recharge 5–6)");
+  assert.equal(breath.img, "icons/magic/acid/projectile-smoke-glowing.webp");
+  assert.equal(breath.system.uses.max, "1");
+  assert.deepEqual(breath.system.uses.recovery, [{ period: "recharge", formula: "5", type: "recoverAll" }]);
+  const breathActivity = Object.values(breath.system.activities)[0];
+  assert.equal(breathActivity.type, "save");
+  assert.equal(breathActivity.target.template.type, "line");
+  assert.equal(breathActivity.target.template.size, "60");
+  assert.equal(breathActivity.save.dc.formula, "18");
+  assert.equal(breathActivity.damage.parts[0].custom.formula, "12d8");
+  assert.match(breath.system.description.value, /\[\[\/save format=long\]\]/);
+  assert.match(breath.system.description.value, /\[\[\/damage extended\]\]/);
+  assert.doesNotMatch(breath.system.description.value, /section class="secret"/);
+
+  const bite = item("Bite");
+  assert.equal(bite.type, "weapon");
+  assert.equal(bite.img, "icons/creatures/abilities/mouth-teeth-long-red.webp");
+  assert.equal(bite.flags.core.sourceId, "Compendium.dnd5e.monsterfeatures.Item.WdpSeGqhZpptz37y");
+  assert.equal(Object.values(bite.system.activities)[0].type, "attack");
+  assert.equal(bite.system.damage.base.number, 3);
+
+  const multiattack = item("Multiattack");
+  assert.equal(multiattack.img, "icons/skills/melee/blade-tips-triple-steel.webp");
+  assert.equal(Object.values(multiattack.system.activities)[0].type, "utility");
+  assert.equal(multiattack.flags.core.sourceId, "Compendium.dnd5e.monsterfeatures.Item.EqoLg8T8EHvhJgKE");
+});
+
 test("Foundry export uses short activity enrichers and creates spellcasting items", () => {
   const creature = fromText(boneKnight);
   const actor = toFoundry(creature, "2014");
