@@ -21,6 +21,10 @@ jobs:
         run: node scripts/generate-monster-feature-data.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Refresh official D&D 5e weapon and armor items
+        run: node scripts/generate-item-data.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - name: Commit refreshed spell index
