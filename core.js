@@ -409,7 +409,7 @@ export function toFoundry(c,edition) {
   const spellcastingEntry=Object.keys(SECTIONS).flatMap(section=>(c[section]||[]).map(entry=>({section,entry})))
     .find(({entry})=>/spellcasting/i.test(entry.name||''));
   let spellAbility=c.spellcastingAbility||'int',casterLevel=0;
-  const spellSlots={},spellItems=[];
+  const spellSlots={},spellItems=[],unmatchedSpells=[];
   if(spellcastingEntry){
     const text=spellcastingEntry.entry.text||'';
     const levelMatch=text.match(/\b(\d+)(?:st|nd|rd|th)-level spellcaster\b/i);
@@ -418,7 +418,6 @@ export function toFoundry(c,edition) {
     if(abilityMatch)spellAbility=(abilityMatch[1]||abilityMatch[2]).slice(0,3).toLowerCase();
     const innate=/innate/i.test(spellcastingEntry.entry.name||'')||/innately cast/i.test(text);
     const normalizeSpellName=name=>String(name||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-    const unmatchedSpells=[];
     const addSpells=(rawNames,level,method,uses={max:'',recovery:[],spent:0})=>{
       for(const rawName of rawNames.split(',')){
         const name=rawName.trim().replace(/\s*\([^)]*\)\s*$/,'');
