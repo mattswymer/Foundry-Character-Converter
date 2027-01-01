@@ -76,8 +76,9 @@ test("Foundry export uses short activity enrichers and creates spellcasting item
 
   const longbowActivity = Object.values(longbow.system.activities)[0];
   assert.equal(longbowActivity.attack.flat, false);
-  assert.equal(longbowActivity.range.value, 150);
-  assert.equal(longbowActivity.range.long, 600);
+  assert.equal(longbow.system.range.value, 150);
+  assert.equal(longbow.system.range.long, 600);
+  assert.equal(longbowActivity.range.units, "ft");
   assert.equal(longbow.type, "weapon");
   assert.equal(longbow.system.damage.base.number, 1);
   assert.equal(longbow.system.damage.base.denomination, 8);
