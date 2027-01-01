@@ -1,0 +1,93 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { fromText, toFoundry } from "../core.js";
+
+const boneKnight = `Bone Knight
+Medium Humanoid (Any Race), Any Non-Good Alignment
+Armor Class 20 (bonecraft armour)
+Hit Points 84 (13d8 + 26)
+Speed 30 ft.
+STR
+18 (+4)
+DEX
+13 (+1)
+CON
+14 (+2)
+INT
+12 (+1)
+WIS
+14 (+2)
+CHA
+16 (+3)
+Saving Throws WIS +5, CHA +6
+Skills Athletics +7, Deception +6, Intimidation +6
+Damage Resistances Necrotic, Poison
+Senses Passive Perception 12
+Languages any one language (usually Common)
+Challenge 5 (1,800 XP)
+Proficiency Bonus +3
+
+Traits
+Commander of Bones. As a bonus action, the knight can target one skeleton or zombie it can see within 30 feet of it. The target must make a DC 14 Wisdom saving throw. On a failed save, the target must obey the knight's commands until the knight dies or until the knight releases it as a bonus action. The knight can command up to twelve undead at a time this way.
+
+Master of the Pallid Banner. While within 60 feet of the knight, any undead ally of the knight has advantage on saving throws against any effect that turns undead.
+
+Spellcasting. The knight is an 8th-level spellcaster. Its spellcasting ability is Charisma (spell save DC 14, +6 to hit with spell attacks). It has the following paladin spells prepared:
+1st level (4 slots): command, compelled duel, hellish rebuke, wrathful smite
+2nd level (3 slots): branding smite, crown of madness, darkness, find steed, magic weapon
+
+Actions
+Multiattack. The knight attacks twice with its Greatsword or Longbow.
+
+Greatsword. Melee Weapon Attack: +7 to hit, reach 5 ft., one target. Hit: 11 (2d6 + 4) slashing damage.
+
+Longbow. Ranged Weapon Attack: +4 to hit, range 150/600 ft., one target. Hit: 5 (1d8 + 1) piercing damage.`;
+
+test("Bone Knight text parsing keeps ability scores out of Speed", () => {
+  const creature = fromText(boneKnight);
+  assert.equal(creature.speed, "30 ft.");
+  assert.deepEqual(creature.abil, {str:18,dex:13,con:14,int:12,wis:14,cha:16});
+  assert.match(creature.saves, /Wisdom \+5/);
+  assert.match(creature.skills, /Athletics \+7/);
+  assert.equal(creature.cr, "5");
+});
+
+test("Foundry export uses short activity enrichers and creates spellcasting items", () => {
+  const creature = fromText(boneKnight);
+  const actor = toFoundry(creature, "2014");
+  const item = name => actor.items.find(entry => entry.name === name);
+  const greatsword = item("Greatsword");
+  const longbow = item("Longbow");
+  const multiattack = item("Multiattack");
+  const spellcasting = item("Spellcasting");
+
+  assert.match(greatsword.system.description.value, /\[\[\/attack extended\]\]\. \[\[\/damage extended\]\]/);
+  assert.doesNotMatch(greatsword.system.description.value, /activity=|rules=2014/);
+  const greatswordActivity = Object.values(greatsword.system.activities)[0];
+  assert.equal(greatswordActivity.type, "attack");
+  assert.equal(greatswordActivity.attack.flat, false);
+  assert.equal(greatswordActivity.attack.bonus, "");
+  assert.equal(greatswordActivity.range.value, 5);
+  assert.equal(greatswordActivity.damage.parts[0].custom.formula, "2d6 + 4");
+
+  const longbowActivity = Object.values(longbow.system.activities)[0];
+  assert.equal(longbowActivity.attack.flat, false);
+  assert.equal(longbowActivity.range.value, 150);
+  assert.equal(longbowActivity.range.long, 600);
+  assert.equal(longbowActivity.damage.parts[0].custom.formula, "1d8 + 1");
+
+  const useActivity = Object.values(multiattack.system.activities)[0];
+  assert.equal(useActivity.type, "utility");
+  assert.equal(useActivity.activation.type, "action");
+
+  assert.equal(spellcasting.system.description.value, "<p>[[/spellcasting]]</p>");
+  assert.equal(Object.values(spellcasting.system.activities)[0].type, "cast");
+  const spells = actor.items.filter(entry => entry.type === "spell");
+  assert.equal(spells.length, 9);
+  assert.equal(spells.filter(entry => entry.system.level === 1).length, 4);
+  assert.equal(spells.filter(entry => entry.system.level === 2).length, 5);
+  assert.equal(actor.system.attributes.spellcasting, "cha");
+  assert.equal(actor.system.attributes.spell.level, 8);
+  assert.equal(actor.system.spells.spell1.value, 4);
+  assert.equal(actor.system.spells.spell2.value, 3);
+});
