@@ -17,7 +17,7 @@ async function getText(url) {
   return response.text();
 }
 const normalize = name => String(name || "").normalize("NFKD")
-  .replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  .replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 const root = await getJson(`${api}/contents/packs/_source/items?ref=${branch}`);
 const folders = root.filter(entry => ["weapon", "armor"].includes(entry.name));
@@ -49,6 +49,6 @@ for (let start = 0; start < files.length; start += 12) {
 if (weapons < 200 || armor < 50 || Object.keys(data).length < 300) {
   throw new Error(`Official item index unexpectedly small: ${weapons} weapons, ${armor} armor items.`);
 }
-const output = `// Generated from foundryvtt/dnd5e ${branch} packs/_source/items/{weapon,armor}. Do not edit manually.\\nexport const ITEM_INDEX_VERSION = ${JSON.stringify(branch)};\\nexport const ITEM_DATA = Object.freeze(${JSON.stringify(data)});\\n`;
+const output = `// Generated from foundryvtt/dnd5e ${branch} packs/_source/items/{weapon,armor}. Do not edit manually.\nexport const ITEM_INDEX_VERSION = ${JSON.stringify(branch)};\nexport const ITEM_DATA = Object.freeze(${JSON.stringify(data )});\n`;
 await writeFile("item-data.js", output);
 console.log(`Generated ${weapons} official weapons and ${armor} armor/shield items from dnd5e ${branch}.`);
