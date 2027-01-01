@@ -334,6 +334,16 @@ export function toFoundry(c,edition) {
     const distance=tail.match(/(?:reach\s+[\d.]+\s*(?:ft\.?|self)|range\s+[\d.]+(?:\s*\/\s*[\d.]+)?\s*ft\.?)/i);
     return distance?attack.headerEnd+distance.index+distance[0].length:attack.headerEnd;
   };
+  const dcAbilityFor=(dc)=>{
+    const target=Number(dc);
+    return ['wis','int','cha','str','con','dex'].find(ability=>
+      8+pb(c.cr)+mod(c.abil[ability])===target
+    )||'';
+  };
+  const dcConfig=dc=>{
+    const calculation=dcAbilityFor(dc);
+    return calculation?{calculation,formula:''}:{calculation:'',formula:String(dc)};
+  };
   const buildEntry=(section,e,itemTemplate=null)=>{
     const activityId=id(),attack=parseAttack(e.text),damages=parseDamages(e.text);
     const save=e.text.match(/\bDC\s*(\d+)\s+((?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma))\s+saving throw\b/i);
@@ -391,14 +401,14 @@ export function toFoundry(c,edition) {
     }else if(save){
       const ability=save[2].slice(0,3).toLowerCase();
       activity={_id:activityId,type:'save',activation:{type:activation(section),value:1},
-        save:{ability:[ability],dc:{formula:String(save[1])}},target:{affects:{count:'1',type:'creature'}}};
+        save:{ability:[ability],dc:dcConfig(save[1])},target:{affects:{count:'1',type:'creature'}}};
       if(damage){activity.damage={onSave:'half',parts};replaceDamages();}
       description=description.replace(save[0],'[[/save format=long]]');
     }else if(check){
       const ability=check[2].slice(0,3).toLowerCase();
       const skill=check[3]?[Object.entries(SKILLS).find(([,entry])=>entry[0].toLowerCase()===check[3].toLowerCase())?.[0]||check[3].toLowerCase()]:[];
       activity={_id:activityId,type:'check',activation:{type:activation(section),value:1},
-        check:{ability,associated:skill,dc:{formula:String(check[1])}}};
+        check:{ability,associated:skill,dc:dcConfig(check[1])}};
       if(damage){activity.damage={includeBase:false,parts};replaceDamages();}
       description=description.replace(check[0],'[[/check format=long]]');
     }else if(heal){
