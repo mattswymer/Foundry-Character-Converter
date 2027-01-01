@@ -66,7 +66,7 @@ test("Foundry export uses short activity enrichers and creates spellcasting item
   const greatswordActivity = Object.values(greatsword.system.activities)[0];
   assert.equal(greatswordActivity.type, "attack");
   assert.equal(greatswordActivity.attack.flat, false);
-  assert.equal(greatswordActivity.attack.bonus, "0");
+  assert.equal(greatswordActivity.attack.bonus, "");
   assert.equal(greatswordActivity.range.units, "ft");
   assert.equal(greatsword.type, "weapon");
   assert.equal(greatsword.system.damage.base.number, 2);
