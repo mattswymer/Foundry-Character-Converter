@@ -469,7 +469,7 @@ export function toFoundry(c,edition) {
       flags,system,effects,folder:null,sort:0,...(template?{_stats:stats}:{})};
   }));
   const embeddedNames=new Set(items.map(item=>normalizeFeatureName(item.name)));
-  const addOfficialItem=(template,equipped=false)=>{
+  const addOfficialItem=(template,equipped=false,section='gear')=>{
     const copy=structuredClone(template),sourceId='Compendium.dnd5e.items.Item.'+template._id;
     copy._id=id();
     if(copy.system){
@@ -477,7 +477,7 @@ export function toFoundry(c,edition) {
       if('quantity' in copy.system)copy.system.quantity=1;
     }
     copy.flags={...(copy.flags||{}),core:{...(copy.flags?.core||{}),sourceId},
-      'foundry-character-converter':{...(copy.flags?.['foundry-character-converter']||{}),section:equipped?'armor':'gear'}};
+      'foundry-character-converter':{...(copy.flags?.['foundry-character-converter']||{}),section}};
     copy._stats={...(copy._stats||{}),compendiumSource:sourceId,duplicateSource:null,exportSource:null};
     delete copy._key;
     delete copy.ownership;
@@ -492,7 +492,7 @@ export function toFoundry(c,edition) {
     if(template?.type!=='equipment'||!['light','medium','heavy','shield'].includes(template.system?.type?.value))continue;
     const key=normalizeFeatureName(template.name);
     if(embeddedNames.has(key))continue;
-    const item=addOfficialItem(template,true);
+    const item=addOfficialItem(template,true,'armor');
     items.push(item);
     armorItems.push(item);
     embeddedNames.add(key);
@@ -502,7 +502,7 @@ export function toFoundry(c,edition) {
     const key=normalizeFeatureName(name),template=ITEM_DATA[key];
     if(embeddedNames.has(key))continue;
     if(template){
-      items.push(addOfficialItem(template,template.type==='weapon'));
+      items.push(addOfficialItem(template,template.type==='weapon','gear'));
       embeddedNames.add(key);
     }else unmatchedGear.push(name);
   }
