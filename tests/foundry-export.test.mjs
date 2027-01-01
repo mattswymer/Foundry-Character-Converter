@@ -125,9 +125,9 @@ test("Foundry export uses official weapon and armor items, versatile damage, and
   assert.equal(blessingEffect.transfer, true);
   assert.deepEqual(blessingEffect.system.changes, [{
     key: "system.attributes.ac.bonus",
-    mode: 2,
     value: "@abilities.cha.mod",
-    priority: null
+    priority: null,
+    type: "add"
   }]);
 });
 
