@@ -421,7 +421,8 @@ export const spellcastingText=actor=>{
     const groups=new Map();
     for(const spell of slotSpells){const level=Number(spell.system?.level||0);if(!groups.has(level))groups.set(level,[]);groups.get(level).push(spell.name);}
     if(hasSlots&&atWill.length){if(!groups.has(0))groups.set(0,[]);groups.get(0).push(...atWill.map(s=>s.name));}
-    const lines=["The "+(actor.name||"creature")+" casts one of the following spells, using "+label+" as the spellcasting ability (spell save DC "+dc+", "+hit+" to hit):"];
+    const innate=profile.spells.some(s=>s.system?.method==="innate");
+    const lines=[innate?"The "+(actor.name||"creature")+" can innately cast the following spells, using "+label+" as the spellcasting ability (spell save DC "+dc+", "+hit+" to hit):":"The "+(actor.name||"creature")+" casts one of the following spells, using "+label+" as the spellcasting ability (spell save DC "+dc+", "+hit+" to hit):"];
     for(const [level,names] of [...groups].sort((x,y)=>x[0]-y[0])){
       let slot="";
       if(level>0){
