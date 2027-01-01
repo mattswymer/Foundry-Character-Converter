@@ -434,7 +434,7 @@ export function toFoundry(c,edition) {
           spell.sort=0;
           spell._stats={...(spell._stats||{}),compendiumSource:sourceUuid,duplicateSource:null,exportSource:null};
           spell.flags={...(spell.flags||{}),core:{...(spell.flags?.core||{}),sourceId:sourceUuid}};
-          spell.system={...spell.system,ability:spellAbility,
+          spell.system={...spell.system,ability:spellAbility,method,
             preparation:{...(spell.system.preparation||{}),mode:method==='innate'?'innate':'prepared',prepared:true},
             uses:{...(spell.system.uses||{}),...uses}};
           spell.effects=(spell.effects||[]).map(effect=>{
@@ -445,7 +445,7 @@ export function toFoundry(c,edition) {
           spellItems.push(spell);
         }else{
           spellItems.push({_id:id(),name,type:'spell',img:'icons/svg/book.svg',
-            system:{level,ability:spellAbility,preparation:{mode:method==='innate'?'innate':'prepared',prepared:true},uses:{...uses},activities:{}}});
+            system:{level,ability:spellAbility,method,preparation:{mode:method==='innate'?'innate':'prepared',prepared:true},uses:{...uses},activities:{}}});
         }
       }
     };
