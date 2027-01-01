@@ -1,6 +1,7 @@
 import { resolveEnrichers, spellcastingText, LANGUAGE_NAMES, ABILITY_NAMES } from './enrichers.js';
 import { SPELL_UUIDS } from './spell-uuids.js';
 import { SPELL_DATA } from './spell-data.js';
+import { MONSTER_FEATURE_DATA } from './monster-feature-data.js';
 export { resolveEnrichers };
 
 export const AB = ['str','dex','con','int','wis','cha'];
@@ -282,6 +283,24 @@ export function toFoundry(c,edition) {
   const saves=bonuses(c.saves),sk=bonuses(c.skills),t=v=>({value:[],custom:v});
   const activation=section=>({actions:'action',bonus:'bonus',reactions:'reaction',legendary:'legendary',lair:'lair'}[section]||'action');
   const damagePart=(formula,type)=>({custom:{enabled:true,formula:String(formula).trim()},types:[String(type).toLowerCase()]});
+  const normalizeFeatureName=name=>String(name||"").replace(/\s*\((?:Recharge\s+\d+(?:\s*[-–]\s*6)?|\d+\s*\/\s*Day)\)\s*$/i,"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  const mergeData=(base,override)=>{
+    if(!base||typeof base!=="object"||Array.isArray(base)||!override||typeof override!=="object"||Array.isArray(override))return structuredClone(override);
+    const merged=structuredClone(base);
+    for(const [key,value] of Object.entries(override)){
+      merged[key]=value&&typeof value==="object"&&!Array.isArray(value)
+        ?mergeData(base[key]&&typeof base[key]==="object"?base[key]:{},value)
+        :structuredClone(value);
+    }
+    return merged;
+  };
+  const featureUses=name=>{
+    const recharge=String(name||"").match(/\(Recharge\s+(\d+)(?:\s*[-–]\s*6)?\)/i);
+    if(recharge)return {max:"1",spent:0,recovery:[{period:"recharge",formula:recharge[1],type:"recoverAll"}]};
+    const daily=String(name||"").match(/\((\d+)\s*\/\s*Day\)/i);
+    if(daily)return {max:daily[1],spent:0,recovery:[{period:"day"}]};
+    return null;
+  };
 
   // A statblock's damage is a list, not a single roll. Keep every damage
   // component in the activity and let Foundry render the complete result.
@@ -401,12 +420,33 @@ export function toFoundry(c,edition) {
     return {activity,description,systemRange,weapon};
   };
   const items=Object.keys(SECTIONS).flatMap(section=>c[section].map(e=>{
-    const built=buildEntry(section,e),activities=built.activity?{[built.activity._id]:built.activity}:{};
+    const built=buildEntry(section,e),template=MONSTER_FEATURE_DATA[normalizeFeatureName(e.name)];
+    const templateActivity=template&&built.activity
+      ?Object.values(template.system?.activities||{}).find(activity=>activity.type===built.activity.type)
+      :null;
+    const activity=templateActivity?mergeData(templateActivity,built.activity):built.activity;
+    if(activity&&built.activity)activity._id=built.activity._id;
+    const activities=activity?{[activity._id]:activity}:{};
+    // Always use the creature's actual statblock wording. Compendium descriptions
+    // are generic examples and often contain another creature's DCs or damage.
     const description={value:enrichDescriptionText(built.description,c).split('\n').map(p=>'<p>'+esc(p)+'</p>').join('')};
-    const system=built.weapon?{...built.weapon,description,activities}:{type:{value:'monster'},range:built.systemRange,description,activities};
-    return {_id:id(),name:e.name||'Feature',type:built.weapon?'weapon':'feat',img:'icons/svg/item-bag.svg',
-      flags:{'foundry-character-converter':{section}},system};
-  }));;
+    const generatedSystem=built.weapon?{...built.weapon,description,activities}:{type:{value:'monster'},range:built.systemRange,description,activities};
+    const itemType=built.weapon?'weapon':template?.type==='weapon'?'weapon':'feat';
+    let system=template?mergeData(template.system||{},generatedSystem):generatedSystem;
+    if(template?.type==='weapon'&&!built.weapon)system=structuredClone(template.system||{});
+    system.description=description;
+    system.activities=activities;
+    const uses=featureUses(e.name);
+    if(uses)system.uses=uses;
+    else if(template)system.uses={max:'',spent:0,recovery:[]};
+    const itemId=id();
+    const effects=(template?.effects||[]).map(effect=>{const copy=structuredClone(effect);copy._id=id();delete copy._key;return copy;});
+    const flags={...(template?.flags||{}),'foundry-character-converter':{...(template?.flags?.['foundry-character-converter']||{}),section}};
+    const stats={...(template?._stats||{}),compendiumSource:template?('Compendium.dnd5e.monsterfeatures.Item.'+template._id):null,duplicateSource:null,exportSource:null};
+    if(template)flags.core={...(flags.core||{}),sourceId:stats.compendiumSource};
+    return {_id:itemId,name:e.name||'Feature',type:itemType,img:template?.img||'icons/svg/item-bag.svg',
+      flags,system,effects,folder:null,sort:0,...(template?{_stats:stats}:{})};
+  }));
   const spellcastingEntry=Object.keys(SECTIONS).flatMap(section=>(c[section]||[]).map(entry=>({section,entry})))
     .find(({entry})=>/spellcasting/i.test(entry.name||''));
   let spellAbility=c.spellcastingAbility||'int',casterLevel=0;
