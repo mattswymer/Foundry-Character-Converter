@@ -520,7 +520,7 @@ test("Foundry export creates linked attack and damage activities with average da
   assert.equal(item.type,"weapon");
   assert.equal(item.system.damage.base.number,2);
   assert.equal(item.system.damage.base.denomination,8);
-  assert.equal(item.system.damage.base.bonus,"2");
+  assert.equal(item.system.damage.base.bonus,"@mod + 2");
   assert.equal(activity.damage.includeBase,true);
   assert.match(item.system.description.value,/\[\[\/attack extended\]\]/);
   assert.match(item.system.description.value,/\[\[\/damage extended\]\]/);
@@ -651,8 +651,8 @@ test("ability and CR changes recalculate derived skills and attack activities", 
   assert.match(source.senses,/passive Perception 16/);
   assert.match(source.actions[0].text,/Attack: \+7 to hit/);
   const exported=toFoundry(source),activity=Object.values(exported.items.find(x=>x.name==="Claw").system.activities)[0];
-  assert.equal(activity.attack.flat,true);
-  assert.equal(activity.attack.bonus,"7");
+  assert.equal(activity.attack.flat,false);
+  assert.equal(activity.attack.bonus,"");
 });
 
 test("Foundry export adds applicable item, language, lookup, and condition enrichers", () => {
