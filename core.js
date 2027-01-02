@@ -1,9 +1,4 @@
 import { resolveEnrichers, spellcastingText, LANGUAGE_NAMES, ABILITY_NAMES } from './enrichers.js';
-import { SPELL_UUIDS } from './spell-uuids.js';
-import { SPELL_DATA } from './spell-data.js';
-import { MONSTER_FEATURE_DATA } from './monster-feature-data.js';
-import { ITEM_DATA } from './item-data.js';
-import { buildFeatureEffects } from './active-effects.js';
 export { resolveEnrichers };
 
 export const AB = ['str','dex','con','int','wis','cha'];
@@ -55,7 +50,7 @@ export function fromFoundry(a) {
   if(shield) ac+=shield.system.armor?.value??2;
   c.ac=at.ac?.override||at.ac?.flat||ac;
   c.armor=worn.map(i=>i.name.toLowerCase()).join(', ');
-  c.hp=at.hp?.max??at.hp?.value??0; c.hd=at.hp?.formula||''; c.initiative=at.init?.roll?.bonus!=null?String(at.init.roll.bonus):'';
+  c.hp=at.hp?.max??at.hp?.value??0; c.hd=at.hp?.formula||''; c.initiative=at.init?.roll?.bonus!=null?String(mod(c.abil.dex)+Number(at.init.roll.bonus||0)):'';
 
   const mv=at.movement||{}, sp=mv.speeds||mv;
   c.speed=[`${Number(sp.walk)||0} ft.`,...['burrow','climb','fly','swim'].filter(k=>Number(sp[k])).map(k=>`${k} ${sp[k]} ft.`)].join(', ')+(mv.hover?' (hover)':'');
@@ -129,7 +124,11 @@ export function fromText(raw) {
   const c=blank();
   const cleaned=String(raw).replace(/\\\r?\n/g,'\n').replace(/\\([\\*_#|{}])/g,'$1').replace(/\}\}/g,'');
   const lines=cleaned.replace(/\{\{monster[^\n]*/gi,'').replace(/::/g,' ').replace(/[−–]/g,'-').replace(/[*_>#]/g,'')
-    .split(/\r?\n/).map(l=>l.replace(/\|/g,' ').trim()).filter(l=>l&&!/^[:\- ]+$/.test(l));
+    .split(/\r?\n/).flatMap(line=>line.replace(/\|/g,' ')
+      .replace(/\s+(?=Initiative\s+[+\-]?\d)/i,'\n')
+      .replace(/\s+(?=STR\s+DEX\s+CON\s+INT\s+WIS\s+CHA\b)/i,'\n')
+      .replace(/\s+(?=STR\s+\d{1,2}\s*\()/i,'\n')
+      .split(/\r?\n/)).map(l=>l.trim()).filter(l=>l&&!/^[:\- ]+$/.test(l));
   const isSection=l=>Object.values(SECTIONS).some(t=>t.toLowerCase()===l.toLowerCase())||/^description$/i.test(l);
   const fields={ac:'Armor Class|AC',hp:'Hit Points|HP',speed:'Speed',initiative:'Initiative',saves:'Saving Throws',skills:'Skills',vuln:'(?:Damage )?Vulnerabilities',resist:'(?:Damage )?Resistances',cimmune:'Condition Immunities',immune:'(?:Damage )?Immunities',senses:'Senses',languages:'Languages',gear:'Gear|Equipment',cr:'Challenge|CR'};
   const labelAt=i=>Object.entries(fields).find(([,label])=>new RegExp('^(?:'+label+')\\b','i').test(lines[i]));
@@ -146,7 +145,7 @@ export function fromText(raw) {
   for(const i of metaIndices){
     let j=i+1;
     const fieldKey=labelAt(i)?.[0];
-    while(j<lines.length&&!labelAt(j)&&!isSection(lines[j])&&!descriptorRe.test(lines[j])&&!/^(?:STR|DEX|CON|INT|WIS|CHA)(?:\s+\d{1,2}\b.*)?$/i.test(lines[j])&&!/^\d{1,2}\s*\(\s*[+\-−–]\d+\s*\)$/.test(lines[j])&&!/^[A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a|from|with|in|into|for))*(?: \([^)]*\))?\./.test(lines[j])){
+    while(j<lines.length&&!labelAt(j)&&!isSection(lines[j])&&!descriptorRe.test(lines[j])&&!/^(?:STR\s+DEX\s+CON\s+INT\s+WIS\s+CHA\b|STR|DEX|CON|INT|WIS|CHA)(?:\s+\d{1,2}\b.*)?$/i.test(lines[j])&&!/^\d{1,2}\s*\(\s*[+\-−–]\d+\s*\)$/.test(lines[j])&&!/^[A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a|from|with|in|into|for))*(?: \([^)]*\))?\./.test(lines[j])){
       if(fieldKey==='cr'&&!/^(?:proficiency bonus|pb\b|\d+\s*xp\b)/i.test(lines[j]))break;
       j++;
     }
@@ -174,7 +173,7 @@ export function fromText(raw) {
   const entryPattern=/^([A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a|from|with|in|into|for|on|at|by))*(?: \([^)]*\))?)\.(?: +(.*))?$/;
   let sec='traits',cur=null,description=false,intro=[];
   for(const l of lines.slice(lastMeta+1)){
-    if(/^(?:STR|DEX|CON|INT|WIS|CHA)(?:\s+\d{1,2}\b)?$/i.test(l)||/^\d{1,2}\s*\(\s*[+\-−–]\d+\s*\)$/.test(l)||/^Proficiency Bonus\b/i.test(l))continue;
+    if(/^(?:STR\s+DEX\s+CON\s+INT\s+WIS\s+CHA\b|STR|DEX|CON|INT|WIS|CHA)(?:\s+\d{1,2}\b)?$/i.test(l)||/^\d{1,2}\s*\(\s*[+\-−–]\d+\s*\)$/.test(l)||/^(?:\d{1,2}\s*\(\s*[+\-−–]\d+\s*\)\s*){6}$/.test(l)||/^Proficiency Bonus\b/i.test(l))continue;
     if(/^description$/i.test(l)){sec='notes';cur=null;description=true;continue;}
     const heading=Object.entries(SECTIONS).find(([,name])=>name.toLowerCase()===l.toLowerCase());
     if(heading){sec=heading[0];cur=null;description=false;continue;}
@@ -281,7 +280,10 @@ const enrichDescriptionText=(text,c)=>{
   for(const type of damageTypes)out=out.replace(new RegExp('\\b'+type+'(?=\\s+damage\\b)','gi'),'&Reference[damage='+type+']');
   return out;
 };
-export function toFoundry(c,edition) {
+export async function toFoundry(c,edition) {
+  const [{SPELL_UUIDS},{SPELL_DATA},{MONSTER_FEATURE_DATA},{ITEM_DATA},{buildFeatureEffects}]=await Promise.all([
+    import('./spell-uuids.js'),import('./spell-data.js'),import('./monster-feature-data.js'),import('./item-data.js'),import('./active-effects.js')
+  ]);
   const ruleOpt=edition==='14'||edition==='2014'||edition===2014?' rules=2014':edition==='24'||edition==='2024'||edition===2024?' rules=2024':'';
   const id=()=>Array.from({length:16},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[Math.random()*36|0]).join('');
   const esc=s=>String(s??'').replace(/&(?!Reference\[)/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -369,7 +371,7 @@ export function toFoundry(c,edition) {
       const bonus=m[4]?(delta===0?'@mod':modifier===0?String(rawBonus):'@mod '+(delta>0?'+':'-')+' '+Math.abs(delta)) :'';
       return {types:[entry.type],number:Number(m[1]),denomination:Number(m[2]),bonus,scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
     };
-    const weaponAbility=attack?.mode==='ranged'?'dex':'str';
+    const weaponAbility=e.attackMeta?.ability||(attack?.mode==='ranged'?'dex':'str');
     const weaponBase=baseDamage?weaponDamageData(baseDamage,weaponAbility):{types:[],number:0,denomination:0,bonus:'',scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
     const weaponVersatile=versatileDamage?weaponDamageData(versatileDamage,weaponAbility):null;
     const replaceDamages=()=>{
@@ -580,6 +582,8 @@ export function toFoundry(c,edition) {
         addSpells(m[2],0,'innate',atWill?{max:'',recovery:[],spent:0}:{max:String(count),recovery:[{period:'day'}],spent:0});
       }
     }else{
+      const dailyRe=/^(\d+)\s*\/day(?:\s+each)?:\s*(.+)$/gim;
+      for(const m of text.matchAll(dailyRe))addSpells(m[2],0,'innate',{max:String(m[1]),recovery:[{period:'day'}],spent:0});
       const slotRe=/(\d+)(?:st|nd|rd|th)\s+level\s*\((\d+)\s+slots?\)\s*:\s*([^\n]+)/gi;
       for(const m of text.matchAll(slotRe)){
         const level=Number(m[1]),count=Number(m[2]);
@@ -605,7 +609,7 @@ export function toFoundry(c,edition) {
   const senseRanges={};
   for(const entry of senses){const m=entry.match(/(blindsight|darkvision|tremorsense|truesight)\s+(\d+)/i);if(m)senseRanges[m[1].toLowerCase()]=Number(m[2]);}
   const special=String(c.senses||'').replace(/\b(?:blindsight|darkvision|tremorsense|truesight)\s+\d+\s*ft\.?,?\s*/gi,'').replace(/,?\s*passive Perception \d+/i,'').trim();
-  const init=String(c.initiative||'').trim().replace(/\s/g,'');
+  const initMatch=String(c.initiative||'').match(/[+\-]?\d+/),init=initMatch?String(Number(initMatch[0])-mod(c.abil.dex)):'';
   return {name:c.name,type:'npc',img:'icons/svg/mystery-man.svg',flags:{'foundry-character-converter':{legendaryIntro:c.legendaryIntro||'',xpAward:true,unmatchedSpells:[...new Set(unmatchedSpells||[])]}},items,effects:[],system:{
     abilities:Object.fromEntries(AB.map(k=>[k,{value:c.abil[k],proficient:(k in saves)||(FULL[k].toLowerCase() in saves)?1:0}])),
     attributes:{spellcasting:spellAbility,spell:{level:casterLevel},ac:acConfig,hp:{value:c.hp,max:c.hp,formula:c.hd},movement:{...speeds(c.speed),units:'ft'},senses:{ranges:senseRanges,special,units:'ft'},init:init?{ability:'dex',roll:{bonus:init}}:undefined},
