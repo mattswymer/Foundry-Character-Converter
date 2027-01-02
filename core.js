@@ -173,7 +173,7 @@ export function fromText(raw) {
   const entryPattern=/^([A-Z0-9][\w’'+-]*(?: (?:[A-Z0-9][\w’'+-]*|of|the|and|to|a|from|with|in|into|for|on|at|by))*(?: \([^)]*\))?)\.(?: +(.*))?$/;
   let sec='traits',cur=null,description=false,intro=[];
   for(const l of lines.slice(lastMeta+1)){
-    if(/^(?:STR\s+DEX\s+CON\s+INT\s+WIS\s+CHA\b|STR|DEX|CON|INT|WIS|CHA)(?:\s+\d{1,2}\b)?$/i.test(l)||/^\d{1,2}\s*\(\s*[+\-−–]\d+\s*\)$/.test(l)||/^(?:\d{1,2}\s*\(\s*[+\-−–]\d+\s*\)\s*){6}$/.test(l)||/^Proficiency Bonus\b/i.test(l))continue;
+    if(/^(?:STR\s+DEX\s+CON\s+INT\s+WIS\s+CHA\b|STR|DEX|CON|INT|WIS|CHA)(?:\s+\d{1,2}\b.*)?$/i.test(l)||/^(?:(?:STR|DEX|CON|INT|WIS|CHA)\s+\d{1,2}\s*\([+\-−–]\d+\)\s*){6}$/i.test(l)||/^\d{1,2}\s*\(\s*[+\-−–]\d+\s*\)$/.test(l)||/^(?:\d{1,2}\s*\(\s*[+\-−–]\d+\s*\)\s*){6}$/.test(l)||/^Proficiency Bonus\b/i.test(l))continue;
     if(/^description$/i.test(l)){sec='notes';cur=null;description=true;continue;}
     const heading=Object.entries(SECTIONS).find(([,name])=>name.toLowerCase()===l.toLowerCase());
     if(heading){sec=heading[0];cur=null;description=false;continue;}
