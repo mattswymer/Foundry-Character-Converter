@@ -637,7 +637,7 @@ export async function toFoundry(c,edition) {
   const senseRanges={};
   for(const entry of senses){const m=entry.match(/(blindsight|darkvision|tremorsense|truesight)\s+(\d+)/i);if(m)senseRanges[m[1].toLowerCase()]=Number(m[2]);}
   const special=String(c.senses||'').replace(/\b(?:blindsight|darkvision|tremorsense|truesight)\s+\d+\s*ft\.?,?\s*/gi,'').replace(/,?\s*passive Perception \d+/i,'').trim();
-  const initMatch=String(c.initiative||'').match(/[+\-]?\d+/),init=initMatch?String(Number(initMatch[0])-mod(c.abil.dex)):'';
+  const initMatch=String(c.initiative||'').match(/[+\-]?\d+/),init=initMatch?sign(Number(initMatch[0])-mod(c.abil.dex)):'';
   return {name:c.name,type:'npc',img:'icons/svg/mystery-man.svg',flags:{'foundry-character-converter':{legendaryIntro:c.legendaryIntro||'',xpAward:true,unmatchedSpells:[...new Set(unmatchedSpells||[])]}},items,effects:[],system:{
     abilities:Object.fromEntries(AB.map(k=>[k,{value:c.abil[k],proficient:(k in saves)||(FULL[k].toLowerCase() in saves)?1:0}])),
     attributes:{spellcasting:spellAbility,spell:{level:casterLevel},ac:acConfig,hp:{value:c.hp,max:c.hp,formula:c.hd},movement:{...speeds(c.speed),units:'ft'},senses:{ranges:senseRanges,special,units:'ft'},init:init?{ability:'dex',roll:{bonus:init}}:undefined},
