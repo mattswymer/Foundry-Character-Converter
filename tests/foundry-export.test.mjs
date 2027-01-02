@@ -168,7 +168,18 @@ test("Foundry export uses conditional Unarmored Defense and canonical skill abil
   assert.equal(actor.system.skills.ins.ability, "wis");
   assert.equal(actor.system.skills.ste.ability, "dex");
 
-  const imported = fromFoundry({
+  const originalDOMParser = globalThis.DOMParser;
+  globalThis.DOMParser = class {
+    parseFromString(value) {
+      return {
+        querySelectorAll: () => [],
+        body: { textContent: String(value ?? "").replace(/<[^>]*>/g, " ") }
+      };
+    }
+  };
+  let imported;
+  try {
+    imported = fromFoundry({
     name: "Skill Mapping Test",
     type: "npc",
     system: {
@@ -182,7 +193,11 @@ test("Foundry export uses conditional Unarmored Defense and canonical skill abil
       skills: { ins: { ability: "dex", value: 1, bonuses: { check: "" } } }
     },
     items: []
-  });
+    });
+  } finally {
+    if (originalDOMParser) globalThis.DOMParser = originalDOMParser;
+    else delete globalThis.DOMParser;
+  }
   assert.match(imported.skills, /Insight \+2/);
   const reexported = toFoundry(imported, "2014");
   assert.equal(reexported.system.skills.ins.ability, "wis");
