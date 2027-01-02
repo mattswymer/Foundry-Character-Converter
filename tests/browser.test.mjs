@@ -21,8 +21,10 @@ const creature=(name)=>[
 ].join("\n");
 
 test("paste imports from start, dialog, and page; editor paste remains an edit and Undo restores Library",async t=>{
+  const requested=[];
   const server=createServer(async(req,res)=>{
     const name=(req.url||"/").split("?")[0].replace(/^\/+/,"")||"index.html";
+    requested.push(name);
     if(!["index.html","core.js","enrichers.js","spell-uuids.js","spell-data.js","monster-feature-data.js","item-data.js","active-effects.js"].includes(name)){res.writeHead(404);res.end();return;}
     try{
       const data=await readFile(join(root,name));
@@ -38,6 +40,7 @@ test("paste imports from start, dialog, and page; editor paste remains an edit a
   await context.grantPermissions(["clipboard-read","clipboard-write"],{origin:"http://127.0.0.1:"+address.port});
   const page=await context.newPage();
   await page.goto("http://127.0.0.1:"+address.port,{waitUntil:"domcontentloaded"});
+  assert.ok(!requested.some(name=>["spell-uuids.js","spell-data.js","monster-feature-data.js","item-data.js","active-effects.js"].includes(name)));
 
   await page.locator("#raw").focus();
   await page.evaluate(text=>navigator.clipboard.writeText(text),creature("Start Paste"));
@@ -112,4 +115,8 @@ test("paste imports from start, dialog, and page; editor paste remains an edit a
   assert.ok(exportBounds);
   assert.ok(exportBounds.x>=0);
   assert.ok(exportBounds.x+exportBounds.width<=375);
+
+  await page.locator('[data-copy="foundry"]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-copy="foundry"]')?.textContent==="Copied");
+  for(const name of ["spell-uuids.js","spell-data.js","monster-feature-data.js","item-data.js","active-effects.js"])assert.ok(requested.includes(name),name+" should load only when Foundry export is requested");
 });
