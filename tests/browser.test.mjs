@@ -119,4 +119,18 @@ test("paste imports from start, dialog, and page; editor paste remains an edit a
   await page.locator('[data-copy="foundry"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-copy="foundry"]')?.textContent==="Copied");
   for(const name of ["spell-uuids.js","spell-data.js","monster-feature-data.js","item-data.js","active-effects.js"])assert.ok(requested.includes(name),name+" should load only when Foundry export is requested");
+
+  await page.evaluate(text=>{
+    const data=new DataTransfer();data.setData("text/plain",text);
+    document.body.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));
+  },[
+    "Unmatched Spell Test","Medium humanoid, neutral","Armor Class 12","Hit Points 10 (2d8 + 2)","Speed 30 ft.",
+    "STR 10 (+0) DEX 10 (+0) CON 10 (+0) INT 14 (+2) WIS 10 (+0) CHA 10 (+0)","Challenge 1 (200 XP)",
+    "Traits","Spellcasting. The mage is a 1st-level spellcaster. Its spellcasting ability is Intelligence.",
+    "1/day: Unlisted Spell"
+  ].join("\\n"));
+  await page.waitForFunction(()=>document.querySelector("#sheet h1")?.textContent==="Unmatched Spell Test");
+  await page.locator('[data-copy="foundry"]').click();
+  await page.waitForFunction(()=>document.querySelector("#msg")?.textContent.includes("Unlisted Spell"));
+
 });
