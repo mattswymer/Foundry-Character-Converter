@@ -412,7 +412,7 @@ test("Text import separates inline Speed, initiative, and a one-row ability tabl
   assert.equal(creature.ac, 17);
   assert.equal(creature.hp, 90);
   const actor = await toFoundry(creature, "2024");
-  assert.equal(actor.system.attributes.init.roll.bonus, "3");
+  assert.equal(actor.system.attributes.init.roll.bonus, "+3");
 });
 
 test("Text export round-trips every entry sentence without losing rules text", async () => {
