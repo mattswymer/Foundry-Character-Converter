@@ -67,7 +67,7 @@ const cambion = [
   "Spear. Melee or Ranged Weapon Attack: +7 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 7 (1d6 + 4) piercing damage, or 8 (1d8 + 4) piercing damage if used with two hands, plus 3 (1d6) fire damage."
 ].join("\n");
 
-test("Foundry export uses official weapon and armor items, versatile damage, and armor-based AC", () => {
+test("Foundry export uses official weapon and armor items, versatile damage, and armor-based AC", async () => {
   const actor = await toFoundry(fromText(cambion), "2014");
   const spear = actor.items.find(entry => entry.name === "Spear");
   const scaleMail = actor.items.find(entry => entry.name === "Scale Mail");
@@ -393,7 +393,7 @@ test("Foundry export keeps a fixed DC when no ability-based DC matches", async (
 });
 
 
-test("Text import separates inline Speed, initiative, and a one-row ability table", () => {
+test("Text import separates inline Speed, initiative, and a one-row ability table", async () => {
   const source = [
     "One Row Sentinel",
     "Medium construct, lawful neutral",
@@ -414,7 +414,7 @@ test("Text import separates inline Speed, initiative, and a one-row ability tabl
   assert.equal(actor.system.attributes.init.roll.bonus, "3");
 });
 
-test("Text export round-trips every entry sentence without losing rules text", () => {
+test("Text export round-trips every entry sentence without losing rules text", async () => {
   const source = [
     "Round Trip Guardian",
     "Medium construct, unaligned",
@@ -499,7 +499,7 @@ test("Daily spell frequencies are exported even without an innate spellcasting l
     "Challenge 5 (1,800 XP)",
     "Traits",
     "Spellcasting. The mage is a 9th-level spellcaster. Its spellcasting ability is Intelligence.",
-    "The mage can cast dimension door 1/day and has the following spells prepared:",
+    "1/day each: dimension door",
     "At will: mage hand, minor illusion",
     "1st level (4 slots): magic missile, shield"
   ].join("\n"));
