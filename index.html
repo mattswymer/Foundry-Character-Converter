@@ -146,15 +146,27 @@ function render(){
     +Object.entries(FIELDS).filter(([p])=>!has(c[p])).map(([p,l])=>`<div><button data-field="${p}">${l}</button></div>`).join('');
   save();
 }
-const FMT={foundry:['Foundry JSON','json',()=>JSON.stringify(C.toFoundry(c,opt.ed),null,2)],e5:['5eTools JSON','json',()=>JSON.stringify(C.to5e(c),null,2)],text:['Plain text','txt',()=>C.toText(c)],brew:['Homebrewery','md',()=>C.toBrewery(c)],md:['Markdown','md',()=>C.toMarkdown(c)]};
-$('out').innerHTML='<div><button data-print>Print or save PDF</button></div>'+Object.entries(FMT).map(([k,[l]])=>`<div><button data-dl="${k}">Download ${l}</button><button data-copy="${k}">Copy</button></div>`).join('');
+const FMT={foundry:['Foundry JSON','json',async()=>JSON.stringify(await C.toFoundry(c,opt.ed),null,2)],e5:['5eTools JSON','json',()=>JSON.stringify(C.to5e(c),null,2)],text:['Plain text','txt',()=>C.toText(c)],brew:['Homebrewery','md',()=>C.toBrewery(c)],md:['Markdown','md',()=>C.toMarkdown(c)]};
+$('out').innerHTML='<div><button data-print>Print or save PDF</button></div>'+Object.entries(FMT).map(([k,[l]])=>'<div><button data-dl="'+k+'">Download '+l+'</button><button data-copy="'+k+'">Copy</button></div>').join('');
 $('out').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;const {dl,copy}=b.dataset;
   if(!started){$('msg').innerHTML='<li>Import or start a creature first.</li>';return}
   if('cols' in b.dataset){opt.wide=!opt.wide;render()}
-  if('print' in b.dataset){$('out').hidePopover();document.title=c.name;print()}
-  if(dl){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([FMT[dl][2]()]));a.download=c.name.replace(/[^\w-]+/g,'-')+'.'+FMT[dl][1];a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);$('out').hidePopover()}
-  if(copy){try{await navigator.clipboard.writeText(FMT[copy][2]());b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)}catch{b.textContent='Blocked'}}
+  if('print' in b.dataset){$('out').hidePopover();document.title=c.name;print();return}
+  const key=dl||copy;if(!key)return;
+  try{
+    const output=await FMT[key][2]();
+    if(key==='foundry'){
+      const actor=JSON.parse(output),unmatched=actor.flags?.['foundry-character-converter']?.unmatchedSpells||[];
+      if(unmatched.length){
+        const warning='Foundry export: no official compendium match for '+[...new Set(unmatched)].join(', ')+'. These spells were exported as basic spell items; review them in Foundry.';
+        c.warnings=[...c.warnings.filter(w=>!w.startsWith('Foundry export: no official compendium match')),warning];
+        $('msg').innerHTML=c.warnings.map(w=>'<li>'+esc(w)+'</li>').join('');save();
+      }
+    }
+    if(dl){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([output]));a.download=c.name.replace(/[^\\w-]+/g,'-')+'.'+FMT[dl][1];a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);$('out').hidePopover()}
+    if(copy){await navigator.clipboard.writeText(output);b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)}
+  }catch(err){$('msg').innerHTML='<li>Export failed: '+esc(err.message)+'</li>'}
 };
 $('add').onclick=e=>{
   const {add,field}=e.target.dataset;if(!add&&!field)return;
