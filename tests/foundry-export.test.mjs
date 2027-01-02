@@ -235,6 +235,7 @@ test("Foundry export uses official monster-feature templates without replacing s
   assert.equal(breathActivity.target.template.type, "line");
   assert.equal(breathActivity.target.template.size, "60");
   assert.equal(breathActivity.save.dc.formula, "18");
+  assert.equal(breathActivity.damage.onSave, "half");
   assert.equal(breathActivity.damage.parts[0].custom.formula, "12d8");
   assert.match(breath.system.description.value, /\[\[\/save format=long\]\]/);
   assert.match(breath.system.description.value, /\[\[\/damage extended\]\]/);
