@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fromFoundry, fromText, toFoundry, resolveEnrichers } from "../core.js";
+import { fromFoundry, fromText, toFoundry, resolveEnrichers, recalculateDerived } from "../core.js";
 
 const boneKnight = `Bone Knight
 Medium Humanoid (Any Race), Any Non-Good Alignment
@@ -462,7 +462,8 @@ test("Foundry attack export preserves intervening rules and gates poison damage 
   assert.equal(attack.damage.parts.length, 0);
   assert.equal(save.damage.onSave, "none");
   assert.equal(save.damage.parts[0].custom.formula, "3d6");
-  assert.match(claw.system.description.value, /grappled \(escape DC 13\)/);
+  assert.match(claw.system.description.value, /escape DC 13/);
+  assert.match(claw.system.description.value, /condition=grappled/);
   assert.match(claw.system.description.value, /on a failed save/);
   assert.match(claw.system.description.value, /\[\[\/save format=long\]\]/);
   assert.equal((claw.system.description.value.match(/\[\[\/damage extended\]\]/g)||[]).length, 2);
@@ -524,6 +525,7 @@ test("Weapon damage remains ability-scaled when the Strength modifier changes", 
     "Maul. Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 10 (1d8 + 3) bludgeoning damage."
   ].join("\n"));
   creature.abil.str = 18;
+  recalculateDerived(creature);
   const actor = await toFoundry(creature, "2014");
   const maul = actor.items.find(item => item.name === "Maul");
   assert.equal(maul.system.damage.base.bonus, "@mod - 1");
