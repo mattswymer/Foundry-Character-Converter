@@ -41,7 +41,10 @@ export function fromFoundry(a) {
   c.type=(det.type?.value||det.type?.custom||'creature')+(det.type?.subtype?` (${det.type.subtype})`:'');
   c.alignment=(det.alignment||'unaligned').toLowerCase();
   c.saves=AB.filter(k=>s.abilities?.[k]?.proficient).map(k=>`${cap(k)} ${sign(mod(c.abil[k])+Math.floor(P*s.abilities[k].proficient))}`).join(', ');
-  const bonus=(k)=>{const v=s.skills?.[k]||{},extra=Number(String(v.bonuses?.check??0).replace(/\s+/g,''))||0;return mod(c.abil[v.ability||SKILLS[k][1]])+Math.floor(P*(v.value||0))+extra};
+  // Use the standard ability for each skill when importing NPCs. Foundry can
+  // store customized skill abilities, but statblock skills do not encode them;
+  // trusting a malformed source assignment can silently change the skill bonus.
+  const bonus=(k)=>{const v=s.skills?.[k]||{},extra=Number(String(v.bonuses?.check??0).replace(/\s+/g,''))||0;return mod(c.abil[SKILLS[k][1]])+Math.floor(P*(v.value||0))+extra};
   c.skills=Object.keys(SKILLS).filter(k=>s.skills?.[k]?.value).map(k=>`${SKILLS[k][0]} ${sign(bonus(k))}`).join(', ');
 
   const worn=items.filter(i=>i.type==='equipment'&&i.system.equipped&&['light','medium','heavy','shield','natural'].includes(i.system.type?.value));
@@ -517,11 +520,17 @@ export function toFoundry(c,edition) {
       embeddedNames.add(key);
     }else unmatchedGear.push(name);
   }
-  // Keep the actor's AC calculation native. Trait-specific bonuses are
-  // applied by transferable Active Effects on their corresponding feature items.
-  const acConfig=armorItems.length
-    ?{flat:c.ac,calc:'default'}
-    :{flat:c.ac,calc:'natural'};
+  // Unarmored Defense is supplied by a conditional Active Effect formula.
+  // Keep both standard calculations available so armor/shield changes remain
+  // valid, and avoid storing the already-calculated statblock AC as the base.
+  const hasUnarmoredDefense=items.some(item=>(item.effects||[]).some(effect=>
+    (effect.system?.changes||[]).some(change=>change.key==='system.attributes.ac.formulas'
+      &&change.value?.armored===false&&change.value?.shielded===false)));
+  const acConfig=hasUnarmoredDefense
+    ?{flat:10,calcs:['unarmored','armored']}
+    :armorItems.length
+      ?{flat:c.ac,calc:'default'}
+      :{flat:c.ac,calc:'natural'};
   const spellcastingEntry=Object.keys(SECTIONS).flatMap(section=>(c[section]||[]).map(entry=>({section,entry})))
     .find(({entry})=>/spellcasting/i.test(entry.name||''));
   let spellAbility=c.spellcastingAbility||'int',casterLevel=0;
@@ -603,7 +612,7 @@ export function toFoundry(c,edition) {
     details:{alignment:c.alignment,cr:crNum(c.cr),type:{value:c.type.toLowerCase()},biography:{value:'<p>'+esc(c.notes)+'</p><p>XP Award: [[/award '+xp(c.cr)+'xp]]</p>'}},
     skills:Object.fromEntries(Object.entries(SKILLS).filter(([,[n]])=>Object.prototype.hasOwnProperty.call(sk,n.toLowerCase())).map(([k,[name,ability]])=>{
       const target=Number(sk[name.toLowerCase()].replace(/\s/g,'')),base=mod(c.abil[ability]),prof=pb(c.cr),rank=Math.abs(target-base)>=2*prof?2:1,extra=target-base-prof*rank;
-      return [k,{value:rank,bonuses:{check:extra}}];
+      return [k,{ability,value:rank,bonuses:{check:extra}}];
     })),
     spells:spellSlots,
     traits:{size:Object.keys(SIZES).find(k=>SIZES[k]===c.size),dv:t(c.vuln),dr:t(c.resist),di:t(c.immune),ci:t(c.cimmune),languages:t(c.languages)}}};
