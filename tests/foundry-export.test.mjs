@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fromText, toFoundry, resolveEnrichers } from "../core.js";
+import { fromFoundry, fromText, toFoundry, resolveEnrichers } from "../core.js";
 
 const boneKnight = `Bone Knight
 Medium Humanoid (Any Race), Any Non-Good Alignment
@@ -129,6 +129,63 @@ test("Foundry export uses official weapon and armor items, versatile damage, and
     priority: null,
     type: "add"
   }]);
+});
+
+test("Foundry export uses conditional Unarmored Defense and canonical skill abilities", () => {
+  const creature = fromText([
+    "Martial Arts Adept",
+    "Medium humanoid, any alignment",
+    "Armor Class 16",
+    "Hit Points 60 (11d8 + 11)",
+    "Speed 40 ft.",
+    "STR 11 (+0) DEX 17 (+3) CON 13 (+1) INT 11 (+0) WIS 16 (+3) CHA 10 (+0)",
+    "Skills Acrobatics +5, Insight +5, Stealth +5",
+    "Challenge 3 (700 XP)",
+    "Traits",
+    "Unarmored Defense. While the adept is wearing no armor and wielding no shield, its AC includes its Wisdom modifier."
+  ].join("\n"));
+  const actor = toFoundry(creature, "2014");
+  const defense = actor.items.find(item => item.name === "Unarmored Defense");
+
+  assert.ok(defense);
+  assert.equal(defense.effects.length, 1);
+  assert.deepEqual(defense.effects[0].system.changes, [{
+    key: "system.attributes.ac.formulas",
+    value: {
+      formula: "10 + @abilities.dex.mod + @abilities.wis.mod",
+      armored: false,
+      shielded: false,
+      label: "Unarmored Defense"
+    },
+    priority: null,
+    type: "add"
+  }]);
+  assert.deepEqual(actor.system.attributes.ac.calcs, ["unarmored", "armored"]);
+  assert.equal(actor.system.attributes.ac.flat, 10);
+  assert.equal(actor.system.attributes.ac.calc, undefined);
+
+  assert.equal(actor.system.skills.acr.ability, "dex");
+  assert.equal(actor.system.skills.ins.ability, "wis");
+  assert.equal(actor.system.skills.ste.ability, "dex");
+
+  const imported = fromFoundry({
+    name: "Skill Mapping Test",
+    type: "npc",
+    system: {
+      abilities: {
+        str: { value: 10 }, dex: { value: 17 }, con: { value: 10 },
+        int: { value: 10 }, wis: { value: 10 }, cha: { value: 10 }
+      },
+      attributes: { ac: { flat: 10 }, hp: { value: 10, max: 10 } },
+      details: { cr: 3, type: { value: "humanoid" } },
+      traits: { size: "med", languages: { value: [], custom: "" } },
+      skills: { ins: { ability: "dex", value: 1, bonuses: { check: "" } } }
+    },
+    items: []
+  });
+  assert.match(imported.skills, /Insight \+2/);
+  const reexported = toFoundry(imported, "2014");
+  assert.equal(reexported.system.skills.ins.ability, "wis");
 });
 
 test("Foundry export uses official monster-feature templates without replacing statblock descriptions", () => {
