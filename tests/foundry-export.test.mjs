@@ -263,7 +263,7 @@ test("Foundry export uses short activity enrichers and creates spellcasting item
   const multiattack = item("Multiattack");
   const spellcasting = item("Spellcasting");
 
-  assert.match(greatsword.system.description.value, /\[\[\/attack extended\]\]\. \[\[\/damage extended\]\]/);
+  assert.match(greatsword.system.description.value, /\[\[\/attack extended\]\].*Hit: \[\[\/damage extended\]\]/);
   assert.doesNotMatch(greatsword.system.description.value, /activity=|rules=2014/);
   const greatswordActivity = Object.values(greatsword.system.activities)[0];
   assert.equal(greatswordActivity.type, "attack");
