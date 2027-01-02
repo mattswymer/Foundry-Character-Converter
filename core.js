@@ -357,10 +357,13 @@ export async function toFoundry(c,edition) {
     const heal=e.text.match(/\b(?:regains?|restores?|heals?)\s+(?:(\d+)\s*)?\(([^)]+)\)\s+hit points\b/i)
       ||e.text.match(/\b(?:regains?|restores?|heals?)\s+((?:\d+d\d+|\d+)(?:\s*[+-]\s*\d+)?)\s+hit points\b/i);
     let activity=null,description=e.text,systemRange={units:'ft'};
-    const damage=damages.length>0,weaponAttack=!!attack&&attack.classification==='weapon';
-    const baseDamage=weaponAttack?damages[0]:null;
-    const versatileDamage=weaponAttack&&itemTemplate?.system?.properties?.includes('ver')&&damages.length>1&&damages[1].type===damages[0].type?damages[1]:null;
-    const extraDamages=weaponAttack?damages.slice(1+(versatileDamage?1:0)):damages;
+    const saveIndex=save?e.text.indexOf(save[0]):-1;
+    const attackDamages=attack?damages.filter(d=>saveIndex<0||d.start<saveIndex):damages;
+    const saveDamages=attack&&save?damages.filter(d=>d.start>saveIndex):[];
+    const weaponAttack=!!attack&&attack.classification==='weapon';
+    const baseDamage=weaponAttack?attackDamages[0]:null;
+    const versatileDamage=weaponAttack&&itemTemplate?.system?.properties?.includes('ver')&&attackDamages.length>1&&attackDamages[1].type===attackDamages[0].type?attackDamages[1]:null;
+    const extraDamages=weaponAttack?attackDamages.slice(1+(versatileDamage?1:0)):attackDamages;
     const parts=extraDamages.map(d=>damagePart(d.formula,d.type));
     const weaponDamageData=(entry,ability)=>{
       const m=entry.formula.match(/^(\d+)d(\d+)(?:\s*([+-])\s*(\d+))?$/i);
@@ -374,16 +377,27 @@ export async function toFoundry(c,edition) {
     const weaponAbility=e.attackMeta?.ability||(attack?.mode==='ranged'?'dex':'str');
     const weaponBase=baseDamage?weaponDamageData(baseDamage,weaponAbility):{types:[],number:0,denomination:0,bonus:'',scaling:{mode:'',number:1},custom:{enabled:false},modifiers:[]};
     const weaponVersatile=versatileDamage?weaponDamageData(versatileDamage,weaponAbility):null;
-    const replaceDamages=()=>{
-      if(!damage)return;
-      // Replace from right to left so source offsets remain valid.
-      for(const d of [...damages].reverse())description=description.slice(0,d.start)+' '+description.slice(d.end);
-      description=description.replace(/\s{2,}/g,' ').replace(/\s+([.,;])/g,'$1');
-      const marker='[[/damage extended]]';
-      const hit=description.match(/\b(?:Hit|Failure|Success|Effect):/i);
-      if(hit){const at=hit.index+hit[0].length;description=description.slice(0,at)+' '+marker+description.slice(at);}
-      else description=description.trim()+' '+marker;
+    const replaceRanges=(ranges)=>{
+      let out='',cursor=0;
+      for(const range of ranges.sort((a,b)=>a.start-b.start)){
+        if(range.start<cursor)continue;
+        out+=description.slice(cursor,range.start)+range.text;
+        cursor=range.end;
+      }
+      return out+description.slice(cursor);
     };
+    const saveActivity=(damageEntries)=>{
+      const ability=save[2].slice(0,3).toLowerCase();
+      const result={_id:id(),type:'save',activation:{type:activation(section),value:1},
+        save:{ability:[ability],dc:dcConfig(save[1])},target:{affects:{count:'1',type:'creature'}}};
+      if(damageEntries.length){
+        const half=/half as much damage.{0,100}(?:on a successful|if it succeeds|when it succeeds)/i.test(e.text)
+          ||/on a successful save[^.]{0,100}half damage/i.test(e.text);
+        result.damage={onSave:half?'half':'none',parts:damageEntries.map(d=>damagePart(d.formula,d.type))};
+      }
+      return result;
+    };
+    const extraActivities=[];
     if(attack){
       const range={units:'ft'};
       if(attack.reach!=null){range.value=attack.reach;systemRange.reach=attack.reach;}
@@ -401,22 +415,38 @@ export async function toFoundry(c,edition) {
         range:weaponAttack?{units:'ft'}:{...range,long:attack.longRange??null},
         target:{affects:{count:String(attack.count),type:'creature'}},
         damage:{includeBase:weaponAttack,parts}};
-      const end=damages.length?damages[damages.length-1].end:findHeaderEnd(e.text,attack);
-      const markers=damages.length?'[[/attack extended]]. [[/damage extended]]':'[[/attack extended]]';
-      description=e.text.slice(0,attack.start)+markers+e.text.slice(end);
+      const ranges=[{start:attack.start,end:findHeaderEnd(e.text,attack),text:'[[/attack extended]]'}];
+      if(attackDamages.length)ranges.push({start:attackDamages[0].start,end:attackDamages[0].end,text:'[[/damage extended]]'});
+      for(const d of attackDamages.slice(1))ranges.push({start:d.start,end:d.end,text:''});
+      if(save){
+        ranges.push({start:saveIndex,end:saveIndex+save[0].length,text:'[[/save format=long]]'});
+        if(saveDamages.length){
+          ranges.push({start:saveDamages[0].start,end:saveDamages[0].end,text:'[[/damage extended]]'});
+          for(const d of saveDamages.slice(1))ranges.push({start:d.start,end:d.end,text:''});
+        }
+        extraActivities.push(saveActivity(saveDamages));
+      }
+      description=replaceRanges(ranges);
     }else if(save){
-      const ability=save[2].slice(0,3).toLowerCase();
-      activity={_id:activityId,type:'save',activation:{type:activation(section),value:1},
-        save:{ability:[ability],dc:dcConfig(save[1])},target:{affects:{count:'1',type:'creature'}}};
-      if(damage){activity.damage={onSave:'half',parts};replaceDamages();}
-      description=description.replace(save[0],'[[/save format=long]]');
+      activity=saveActivity(damages);
+      const ranges=[{start:save.index,end:save.index+save[0].length,text:'[[/save format=long]]'}];
+      if(damages.length){
+        ranges.push({start:damages[0].start,end:damages[0].end,text:'[[/damage extended]]'});
+        for(const d of damages.slice(1))ranges.push({start:d.start,end:d.end,text:''});
+      }
+      description=replaceRanges(ranges);
     }else if(check){
       const ability=check[2].slice(0,3).toLowerCase();
       const skill=check[3]?[Object.entries(SKILLS).find(([,entry])=>entry[0].toLowerCase()===check[3].toLowerCase())?.[0]||check[3].toLowerCase()]:[];
       activity={_id:activityId,type:'check',activation:{type:activation(section),value:1},
         check:{ability,associated:skill,dc:dcConfig(check[1])}};
-      if(damage){activity.damage={includeBase:false,parts};replaceDamages();}
-      description=description.replace(check[0],'[[/check format=long]]');
+      if(damages.length)activity.damage={includeBase:false,parts:damages.map(d=>damagePart(d.formula,d.type))};
+      const ranges=[{start:check.index,end:check.index+check[0].length,text:'[[/check format=long]]'}];
+      if(damages.length){
+        ranges.push({start:damages[0].start,end:damages[0].end,text:'[[/damage extended]]'});
+        for(const d of damages.slice(1))ranges.push({start:d.start,end:d.end,text:''});
+      }
+      description=replaceRanges(ranges);
     }else if(heal){
       const formula=heal[2]||heal[1],activityFormula=String(formula).trim();
       activity={_id:activityId,type:'heal',activation:{type:activation(section),value:1},
@@ -425,13 +455,11 @@ export async function toFoundry(c,edition) {
     }else if(/^multiattack$/i.test(e.name||'')){
       activity={_id:activityId,type:'utility',activation:{type:activation(section),value:1},
         range:{units:'self'},target:{affects:{choice:false}},roll:{prompt:false,visible:false}};
-    }else if(damage){
+    }else if(damages.length){
       activity={_id:activityId,type:'damage',activation:{type:activation(section),value:1},
-        damage:{includeBase:false,parts}};
-      replaceDamages();
-    }else{
-      // Keep ordinary text untouched; Foundry enrichers should only be added
-      // when there is a real activity to reference.
+        damage:{includeBase:false,parts:damages.map(d=>damagePart(d.formula,d.type))}};
+      const ranges=[{start:damages[0].start,end:damages[0].end,text:'[[/damage extended]]'},...damages.slice(1).map(d=>({start:d.start,end:d.end,text:''}))];
+      description=replaceRanges(ranges);
     }
     const weapon=weaponAttack?{
       range:{value:attack.range,long:attack.longRange,reach:attack.reach,units:'ft'},
@@ -442,7 +470,7 @@ export async function toFoundry(c,edition) {
       armor:{value:null},identifier:String(e.name||'weapon').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),
       unidentified:{description:''},container:null,rarities:[],attuned:false,crew:{value:[]}
     }:null;
-    return {activity,description,systemRange,weapon};
+    return {activity,activities:[activity,...extraActivities].filter(Boolean),description,systemRange,weapon};
   };
   const items=Object.keys(SECTIONS).flatMap(section=>c[section].map(e=>{
     const itemTemplate=ITEM_DATA[normalizeFeatureName(e.name)];
@@ -450,12 +478,12 @@ export async function toFoundry(c,edition) {
     const featureTemplate=MONSTER_FEATURE_DATA[normalizeFeatureName(e.name)];
     const template=built.weapon?(itemTemplate||featureTemplate):featureTemplate;
     const templatePack=itemTemplate&&built.weapon?'items':'monsterfeatures';
-    const templateActivity=template&&built.activity
-      ?Object.values(template.system?.activities||{}).find(activity=>activity.type===built.activity.type)
-      :null;
-    const activity=templateActivity?mergeData(templateActivity,built.activity):built.activity;
-    if(activity&&built.activity)activity._id=built.activity._id;
-    const activities=activity?{[activity._id]:activity}:{};
+    const activities=Object.fromEntries((built.activities||[built.activity].filter(Boolean)).map(generated=>{
+      const templateActivity=template?Object.values(template.system?.activities||{}).find(activity=>activity.type===generated.type):null;
+      const merged=templateActivity?mergeData(templateActivity,generated):generated;
+      merged._id=generated._id;
+      return [merged._id,merged];
+    }));;
     // Always use the creature's actual statblock wording. Compendium descriptions
     // are generic examples and often contain another creature's DCs or damage.
     const description={value:enrichDescriptionText(built.description,c).split('\n').map(p=>'<p>'+esc(p)+'</p>').join('')};
