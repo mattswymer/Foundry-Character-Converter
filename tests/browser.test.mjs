@@ -117,7 +117,7 @@ test("paste imports from start, dialog, and page; editor paste remains an edit a
   assert.ok(exportBounds.x+exportBounds.width<=375);
 
   const [firstExport]=await Promise.all([page.waitForEvent("download"),page.locator('[data-dl="foundry"]').click()]);
-  assert.match(firstExport.suggestedFilename(),/\\.json$/);
+  assert.match(firstExport.suggestedFilename(),/\.json$/);
   for(const name of ["spell-uuids.js","spell-data.js","monster-feature-data.js","item-data.js","active-effects.js"])assert.ok(requested.includes(name),name+" should load only when Foundry export is requested");
 
   const unmatchedText=[
@@ -130,7 +130,7 @@ test("paste imports from start, dialog, and page; editor paste remains an edit a
   await page.waitForFunction(()=>document.querySelector("#sheet h1")?.textContent==="Unmatched Spell Test");
   await page.locator('[popovertarget="out"]').click();
   const [secondExport]=await Promise.all([page.waitForEvent("download"),page.locator('[data-dl="foundry"]').click()]);
-  assert.match(secondExport.suggestedFilename(),/\\.json$/);
+  assert.match(secondExport.suggestedFilename(),/\.json$/);
   await page.waitForFunction(()=>document.querySelector("#msg")?.textContent.includes("Unlisted Spell"));
 
 });
