@@ -39,16 +39,31 @@ function cloneEffects(template, id) {
 export function buildFeatureEffects(entry, template, id) {
   const effects = cloneEffects(template, id);
   const changes = [];
-  const addChange = (key, value) => {
-    if (!changes.some(change => change.key === key && String(change.value) === String(value))) {
-      changes.push({ key, value, priority: null, type: "add" });
+  const serialize = value => typeof value === "object" && value !== null ? JSON.stringify(value) : String(value);
+  const addChange = (key, value, type = "add") => {
+    if (!changes.some(change => change.key === key && serialize(change.value) === serialize(value))) {
+      changes.push({ key, value, priority: null, type });
     }
   };
 
   for (const sentence of splitSentences(entry?.text)) {
+    const abilityMatch = sentence.match(/\bAC\b[^.]*\b(?:includes|include|adds?)\s+(?:its\s+|the\s+)?(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)(?:\s+ability)?\s+(?:bonus|modifier)\b/i);
+    const noArmor = /\b(?:wearing|wears)\s+no armor\b/i.test(sentence);
+    const noShield = /\b(?:wielding|using)\s+no shield\b/i.test(sentence);
+
+    if (abilityMatch && noArmor && noShield) {
+      const ability = ABILITIES[abilityMatch[1].toLowerCase()];
+      addChange("system.attributes.ac.formulas", {
+        formula: `10 + @abilities.dex.mod + @abilities.${ability}.mod`,
+        armored: false,
+        shielded: false,
+        label: entry?.name || "Unarmored Defense"
+      });
+      continue;
+    }
+
     if (CONDITIONAL.test(sentence)) continue;
 
-    const abilityMatch = sentence.match(/\bAC\b[^.]*\b(?:includes|include|adds?)\s+(?:its\s+|the\s+)?(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)(?:\s+ability)?\s+(?:bonus|modifier)\b/i);
     if (abilityMatch) {
       addChange("system.attributes.ac.bonus", `@abilities.${ABILITIES[abilityMatch[1].toLowerCase()]}.mod`);
     }
@@ -60,8 +75,8 @@ export function buildFeatureEffects(entry, template, id) {
   }
 
   const existing = new Set(effects.flatMap(effect => (effect.system?.changes || [])
-    .map(change => change.key + "::" + String(change.value))));
-  const newChanges = changes.filter(change => !existing.has(change.key + "::" + String(change.value)));
+    .map(change => change.key + "::" + serialize(change.value))));
+  const newChanges = changes.filter(change => !existing.has(change.key + "::" + serialize(change.value)));
   if (newChanges.length) {
     effects.push({
       _id: id(),
