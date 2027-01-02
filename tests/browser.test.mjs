@@ -116,8 +116,8 @@ test("paste imports from start, dialog, and page; editor paste remains an edit a
   assert.ok(exportBounds.x>=0);
   assert.ok(exportBounds.x+exportBounds.width<=375);
 
-  await page.locator('[data-copy="foundry"]').click();
-  await page.waitForFunction(()=>document.querySelector('[data-copy="foundry"]')?.textContent==="Copied");
+  const [firstExport]=await Promise.all([page.waitForEvent("download"),page.locator('[data-dl="foundry"]').click()]);
+  assert.match(firstExport.suggestedFilename(),/\\.json$/);
   for(const name of ["spell-uuids.js","spell-data.js","monster-feature-data.js","item-data.js","active-effects.js"])assert.ok(requested.includes(name),name+" should load only when Foundry export is requested");
 
   await page.evaluate(text=>{
@@ -130,7 +130,9 @@ test("paste imports from start, dialog, and page; editor paste remains an edit a
     "1/day: Unlisted Spell"
   ].join("\\n"));
   await page.waitForFunction(()=>document.querySelector("#sheet h1")?.textContent==="Unmatched Spell Test");
-  await page.locator('[data-copy="foundry"]').click();
+  await page.locator('[popovertarget="out"]').click();
+  const [secondExport]=await Promise.all([page.waitForEvent("download"),page.locator('[data-dl="foundry"]').click()]);
+  assert.match(secondExport.suggestedFilename(),/\\.json$/);
   await page.waitForFunction(()=>document.querySelector("#msg")?.textContent.includes("Unlisted Spell"));
 
 });
