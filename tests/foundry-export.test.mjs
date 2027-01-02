@@ -43,7 +43,7 @@ Greatsword. Melee Weapon Attack: +7 to hit, reach 5 ft., one target. Hit: 11 (2d
 
 Longbow. Ranged Weapon Attack: +4 to hit, range 150/600 ft., one target. Hit: 5 (1d8 + 1) piercing damage.`;
 
-test("Bone Knight text parsing keeps ability scores out of Speed", () => {
+test("Bone Knight text parsing keeps ability scores out of Speed", async () => {
   const creature = fromText(boneKnight);
   assert.equal(creature.speed, "30 ft.");
   assert.deepEqual(creature.abil, {str:18,dex:13,con:14,int:12,wis:14,cha:16});
@@ -68,7 +68,7 @@ const cambion = [
 ].join("\n");
 
 test("Foundry export uses official weapon and armor items, versatile damage, and armor-based AC", () => {
-  const actor = toFoundry(fromText(cambion), "2014");
+  const actor = await toFoundry(fromText(cambion), "2014");
   const spear = actor.items.find(entry => entry.name === "Spear");
   const scaleMail = actor.items.find(entry => entry.name === "Scale Mail");
 
@@ -131,7 +131,7 @@ test("Foundry export uses official weapon and armor items, versatile damage, and
   }]);
 });
 
-test("Foundry export uses conditional Unarmored Defense and canonical skill abilities", () => {
+test("Foundry export uses conditional Unarmored Defense and canonical skill abilities", async () => {
   const creature = fromText([
     "Martial Arts Adept",
     "Medium humanoid, any alignment",
@@ -144,7 +144,7 @@ test("Foundry export uses conditional Unarmored Defense and canonical skill abil
     "Traits",
     "Unarmored Defense. While the adept is wearing no armor and wielding no shield, its AC includes its Wisdom modifier."
   ].join("\n"));
-  const actor = toFoundry(creature, "2014");
+  const actor = await toFoundry(creature, "2014");
   const defense = actor.items.find(item => item.name === "Unarmored Defense");
 
   assert.ok(defense);
@@ -199,11 +199,11 @@ test("Foundry export uses conditional Unarmored Defense and canonical skill abil
     else delete globalThis.DOMParser;
   }
   assert.match(imported.skills, /Insight \+2/);
-  const reexported = toFoundry(imported, "2014");
+  const reexported = await toFoundry(imported, "2014");
   assert.equal(reexported.system.skills.ins.ability, "wis");
 });
 
-test("Foundry export uses official monster-feature templates without replacing statblock descriptions", () => {
+test("Foundry export uses official monster-feature templates without replacing statblock descriptions", async () => {
   const creature = fromText([
     "Template Test",
     "Medium dragon, chaotic evil",
@@ -218,7 +218,7 @@ test("Foundry export uses official monster-feature templates without replacing s
     "Bite. Melee Weapon Attack: +9 to hit, reach 10 ft., one target. Hit: 22 (3d10 + 6) piercing damage.",
     "Multiattack. The creature makes three attacks."
   ].join("\n"));
-  const actor = toFoundry(creature, "2014");
+  const actor = await toFoundry(creature, "2014");
   const item = name => actor.items.find(entry => entry.name === name);
   const amphibious = item("Amphibious");
   assert.equal(amphibious.img, "icons/environment/creatures/frog-spotted-green.webp");
@@ -254,9 +254,9 @@ test("Foundry export uses official monster-feature templates without replacing s
   assert.equal(multiattack.flags.core.sourceId, "Compendium.dnd5e.monsterfeatures.Item.EqoLg8T8EHvhJgKE");
 });
 
-test("Foundry export uses short activity enrichers and creates spellcasting items", () => {
+test("Foundry export uses short activity enrichers and creates spellcasting items", async () => {
   const creature = fromText(boneKnight);
-  const actor = toFoundry(creature, "2014");
+  const actor = await toFoundry(creature, "2014");
   const item = name => actor.items.find(entry => entry.name === name);
   const greatsword = item("Greatsword");
   const longbow = item("Longbow");
@@ -333,9 +333,9 @@ const duskHag = [
   "Nightmare Touch. Melee Spell Attack: +7 to hit, reach 5 ft., one target. Hit: 18 (4d6 + 4) psychic damage."
 ].join("\n");
 
-test("Foundry export creates innate spells with frequency and correct spellcasting description", () => {
+test("Foundry export creates innate spells with frequency and correct spellcasting description", async () => {
   const creature = fromText(duskHag);
-  const actor = toFoundry(creature, "2014");
+  const actor = await toFoundry(creature, "2014");
   const item = name => actor.items.find(entry => entry.name === name);
   const innate = item("Innate Spellcasting");
   const spells = actor.items.filter(entry => entry.type === "spell");
@@ -373,7 +373,7 @@ test("Foundry export creates innate spells with frequency and correct spellcasti
   assert.ok(rendered.toLowerCase().includes("1/day: legend lore, scrying"));
 });
 
-test("Foundry export keeps a fixed DC when no ability-based DC matches", () => {
+test("Foundry export keeps a fixed DC when no ability-based DC matches", async () => {
   const creature = fromText([
     "Fixed DC Test",
     "Medium fiend, lawful evil",
@@ -385,9 +385,147 @@ test("Foundry export keeps a fixed DC when no ability-based DC matches", () => {
     "Actions",
     "Unusual Charm. One humanoid must succeed on a DC 17 Wisdom saving throw or be charmed."
   ].join("\n"));
-  const actor = toFoundry(creature, "2014");
+  const actor = await toFoundry(creature, "2014");
   const charm = actor.items.find(entry => entry.name === "Unusual Charm");
   const activity = Object.values(charm.system.activities)[0];
   assert.equal(activity.save.dc.calculation, "");
   assert.equal(activity.save.dc.formula, "17");
+});
+
+
+test("Text import separates inline Speed, initiative, and a one-row ability table", () => {
+  const source = [
+    "One Row Sentinel",
+    "Medium construct, lawful neutral",
+    "AC 17 Initiative +5 (15)",
+    "HP 90 (12d8 + 36)",
+    "Speed 40 ft. STR DEX CON INT WIS CHA 19 (+4) 14 (+2) 16 (+3) 10 (+0) 12 (+1) 8 (-1)",
+    "Challenge 5 (1,800 XP)",
+    "Actions",
+    "Slam. Melee Weapon Attack: +7 to hit, reach 5 ft., one target. Hit: 10 (1d10 + 5) bludgeoning damage."
+  ].join("\n");
+  const creature = fromText(source);
+  assert.equal(creature.speed, "40 ft.");
+  assert.deepEqual(creature.abil, {str:19,dex:14,con:16,int:10,wis:12,cha:8});
+  assert.equal(creature.initiative, "+5 (15)");
+  assert.equal(creature.ac, 17);
+  assert.equal(creature.hp, 90);
+  const actor = await toFoundry(creature, "2024");
+  assert.equal(actor.system.attributes.init.roll.bonus, "3");
+});
+
+test("Text export round-trips every entry sentence without losing rules text", () => {
+  const source = [
+    "Round Trip Guardian",
+    "Medium construct, unaligned",
+    "Armor Class 16",
+    "Hit Points 75 (10d8 + 30)",
+    "Speed 30 ft.",
+    "STR DEX CON INT WIS CHA",
+    "18 (+4) 12 (+1) 16 (+3) 10 (+0) 14 (+2) 8 (-1)",
+    "Challenge 4 (1,100 XP)",
+    "Traits",
+    "Magic Resistance. The guardian has advantage on saving throws against spells and other magical effects.",
+    "Actions",
+    "Claw. Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 8 (1d8 + 4) slashing damage. The target must succeed on a DC 13 Strength saving throw or be grappled until the end of its next turn.",
+    "Bite. Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 9 (1d10 + 4) piercing damage."
+  ].join("\n");
+  const first = fromText(source);
+  const second = fromText((await import("../core.js")).toText(first));
+  for (const section of ["traits","actions","bonus","reactions","legendary","lair","regional"]) {
+    assert.deepEqual(second[section], first[section], section);
+  }
+  assert.equal(second.speed, first.speed);
+  assert.deepEqual(second.abil, first.abil);
+});
+
+test("Foundry attack export preserves intervening rules and gates poison damage behind its save", async () => {
+  const creature = fromText([
+    "Venom Stalker",
+    "Medium monstrosity, unaligned",
+    "Armor Class 15",
+    "Hit Points 45 (6d8 + 18)",
+    "Speed 30 ft.",
+    "STR 16 (+3) DEX 14 (+2) CON 16 (+3) INT 5 (-3) WIS 12 (+1) CHA 6 (-2)",
+    "Challenge 3 (700 XP)",
+    "Actions",
+    "Claw. Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d6 + 4) slashing damage. The target is grappled (escape DC 13). The target must make a DC 14 Constitution saving throw, taking 10 (3d6) poison damage on a failed save."
+  ].join("\n"));
+  const actor = await toFoundry(creature, "2014");
+  const claw = actor.items.find(item => item.name === "Claw");
+  const activities = Object.values(claw.system.activities);
+  const attack = activities.find(activity => activity.type === "attack");
+  const save = activities.find(activity => activity.type === "save");
+  assert.ok(attack);
+  assert.ok(save);
+  assert.equal(attack.damage.includeBase, true);
+  assert.equal(attack.damage.parts.length, 0);
+  assert.equal(save.damage.onSave, "none");
+  assert.equal(save.damage.parts[0].custom.formula, "3d6");
+  assert.match(claw.system.description.value, /grappled \(escape DC 13\)/);
+  assert.match(claw.system.description.value, /on a failed save/);
+  assert.match(claw.system.description.value, /\[\[\/save format=long\]\]/);
+  assert.equal((claw.system.description.value.match(/\[\[\/damage extended\]\]/g)||[]).length, 2);
+});
+
+test("Saving throw activities only use half damage when the statblock says so", async () => {
+  const creature = fromText([
+    "Acid Adept",
+    "Medium humanoid, neutral",
+    "Armor Class 12",
+    "Hit Points 30 (4d8 + 12)",
+    "Speed 30 ft.",
+    "STR 10 (+0) DEX 14 (+2) CON 16 (+3) INT 12 (+1) WIS 12 (+1) CHA 10 (+0)",
+    "Challenge 2 (450 XP)",
+    "Actions",
+    "Acid Burst. Each creature must make a DC 13 Dexterity saving throw, taking 14 (4d6) acid damage on a failed save."
+  ].join("\n"));
+  const actor = await toFoundry(creature, "2014");
+  const burst = actor.items.find(item => item.name === "Acid Burst");
+  const activity = Object.values(burst.system.activities)[0];
+  assert.equal(activity.damage.onSave, "none");
+  assert.match(burst.system.description.value, /taking \[\[\/damage extended\]\] on a failed save/);
+  assert.doesNotMatch(burst.system.description.value, /taking on a failed save/);
+});
+
+test("Daily spell frequencies are exported even without an innate spellcasting label", async () => {
+  const creature = fromText([
+    "Court Mage",
+    "Medium humanoid, lawful neutral",
+    "Armor Class 13",
+    "Hit Points 40 (9d8)",
+    "Speed 30 ft.",
+    "STR 8 (-1) DEX 14 (+2) CON 10 (+0) INT 18 (+4) WIS 12 (+1) CHA 10 (+0)",
+    "Challenge 5 (1,800 XP)",
+    "Traits",
+    "Spellcasting. The mage is a 9th-level spellcaster. Its spellcasting ability is Intelligence.",
+    "The mage can cast dimension door 1/day and has the following spells prepared:",
+    "At will: mage hand, minor illusion",
+    "1st level (4 slots): magic missile, shield"
+  ].join("\n"));
+  const actor = await toFoundry(creature, "2014");
+  const daily = actor.items.find(item => item.name.toLowerCase() === "dimension door");
+  assert.ok(daily);
+  assert.equal(daily.system.uses.max, "1");
+  assert.deepEqual(daily.system.uses.recovery, [{period:"day"}]);
+  assert.equal(daily.system.preparation.mode, "innate");
+});
+
+test("Weapon damage remains ability-scaled when the Strength modifier changes", async () => {
+  const creature = fromText([
+    "Strong Brute",
+    "Medium humanoid, neutral",
+    "Armor Class 14",
+    "Hit Points 30 (4d8 + 12)",
+    "Speed 30 ft.",
+    "STR 16 (+3) DEX 12 (+1) CON 16 (+3) INT 8 (-1) WIS 10 (+0) CHA 8 (-1)",
+    "Challenge 1 (200 XP)",
+    "Actions",
+    "Maul. Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 10 (1d8 + 3) bludgeoning damage."
+  ].join("\n"));
+  creature.abil.str = 18;
+  const actor = await toFoundry(creature, "2014");
+  const maul = actor.items.find(item => item.name === "Maul");
+  assert.equal(maul.system.damage.base.bonus, "@mod - 1");
+  assert.equal(Object.values(maul.system.activities)[0].attack.flat, false);
 });
