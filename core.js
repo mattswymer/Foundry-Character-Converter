@@ -50,7 +50,7 @@ export function fromFoundry(a) {
   if(shield) ac+=shield.system.armor?.value??2;
   c.ac=at.ac?.override||at.ac?.flat||ac;
   c.armor=worn.map(i=>i.name.toLowerCase()).join(', ');
-  c.hp=at.hp?.max??at.hp?.value??0; c.hd=at.hp?.formula||''; c.initiative=at.init?.roll?.bonus!=null?String(mod(c.abil.dex)+Number(at.init.roll.bonus||0)):'';
+  c.hp=at.hp?.max??at.hp?.value??0; c.hd=at.hp?.formula||''; c.initiative=at.init?.roll?.bonus!=null?String(mod(c.abil.dex)+(Number.isFinite(Number(at.init.roll.bonus))?Number(at.init.roll.bonus):0)):'';
 
   const mv=at.movement||{}, sp=mv.speeds||mv;
   c.speed=[`${Number(sp.walk)||0} ft.`,...['burrow','climb','fly','swim'].filter(k=>Number(sp[k])).map(k=>`${k} ${sp[k]} ft.`)].join(', ')+(mv.hover?' (hover)':'');
