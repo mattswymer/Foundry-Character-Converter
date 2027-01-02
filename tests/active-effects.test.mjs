@@ -23,6 +23,28 @@ test("converts an ability modifier included in AC into a transferable effect", (
   }]);
 });
 
+test("converts Unarmored Defense into a conditional native AC formula", () => {
+  const effects = buildFeatureEffects({
+    name: "Unarmored Defense",
+    text: "While the adept is wearing no armor and wielding no shield, its AC includes its Wisdom modifier."
+  }, null, id);
+
+  assert.equal(effects.length, 1);
+  assert.equal(effects[0].name, "Unarmored Defense");
+  assert.equal(effects[0].transfer, true);
+  assert.deepEqual(effects[0].system.changes, [{
+    key: "system.attributes.ac.formulas",
+    value: {
+      formula: "10 + @abilities.dex.mod + @abilities.wis.mod",
+      armored: false,
+      shielded: false,
+      label: "Unarmored Defense"
+    },
+    priority: null,
+    type: "add"
+  }]);
+});
+
 test("converts explicit unconditional numeric bonuses into one Active Effect", () => {
   const effects = buildFeatureEffects({
     name: "Blessed Guard",
